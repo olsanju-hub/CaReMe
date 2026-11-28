@@ -1256,3 +1256,8 @@ body:has(.pearl-home) #app {
 .unified-treatment .proposal-block{margin:2px 0;}
 .unified-treatment .med-card{min-width:0;}
 .unified-treatment #unified-profile,.unified-treatment #unified-proposal,.unified-treatment #unified-blockers{min-width:0;}
+
+/* v0.107: treatment-origin return is part of the existing navigation row. */
+#app:has(.pearl-home) > main{min-width:0;flex-direction:column;}
+#app .pearl-home{min-width:0;max-width:100%;}
+.inner-nav .ic-back[data-action="proposal-return"]{white-space:nowrap;}
