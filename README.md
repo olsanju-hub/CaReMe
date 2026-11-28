@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 28/11/2026. Punto de reanudación: IC → Tratamiento → Asistente terapéutico → paso 3, Propuesta de tratamiento (v0.104 verificada; v0.105 permite completar requisitos directamente en propuesta; verificar nuevo CI y valorar facilidad de uso).**
+**Actualizado: 28/11/2026. Punto de reanudación: IC → Tratamiento (pantalla única v0.106 aprobada e implementada). Confirmar CI y valorar el flujo en el entorno de pruebas; continuar ajustes farmacológicos pendientes.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,12 +11,12 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz en rama de trabajo | v0.105 (base visual v0.102) |
+| Versión de interfaz en rama de trabajo | v0.106 (Tratamiento unificado) |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `audit/ic-validacion-clinica` |
 | Integración | [PR #12 en borrador](https://github.com/olsanju-hub/CaReMe/pull/12), hacia la rama del prototipo |
 | Último corte de código verificado íntegramente (CI) | `af20d8972f37aef37266d635bff639645964360b` (v0.104) |
-| Corte v0.105 implementado | `88cf1771d26430c4afc77b163be9f3a441bfb02d` (check nativo 124/124 superado; primer navegador fallido; nueva comprobación pendiente) |
+| Corte v0.106 implementado | `6fc48d2151481c43e27203ef1c00098781568bdc` (CI nativo y navegador en ejecución al registrar) |
 | Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/), sin modificar durante este trabajo |
 | Entorno independiente de pruebas | [CaHReMe v0.105](https://cahreme-pruebas-ije0sxue7-olsanju-hubs-projects.vercel.app), Vercel READY, commit `9302bf23182b85c41abbce676e84d72f206c6b08`. Acceso autenticado a URL de despliegue. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
@@ -68,11 +68,10 @@ El titular acepta un enlace separado para evaluar la interfaz en iPhone. Se ha c
 | IC: BNP / NT-proBNP | Interpretación implementada; umbrales y factores modificadores contrastados parcialmente |
 | IC: ecocardiografía | FEVI actual y previa, criterios cuantitativos de apoyo; no diagnóstico automático |
 | IC: clasificación | Estadio A–D, fenotipo, NYHA, situación clínica, evolución FEVI y conclusión integradora implementados |
-| IC: Tratamiento, portada | Perfil recuperado y accesos directos implementados |
-| IC: Tratamiento, asistente, paso 1 | Perfil clínico y seguridad: PA, FC, FG y K; reutilización de datos y comprobación de vigencia |
-| IC: Tratamiento, asistente, paso 2 | Medicación actual por familias, dosis/frecuencia, conciliación y alertas; pantalla de registro aprobada en su estructura, preservar |
-| IC: Tratamiento, asistente, paso 3 | Maqueta aprobada implementada en v0.102; propuesta condicionada por actuaciones, alternativas iSGLT2 agrupadas, pauta actual recuperada, requisitos contextuales y seguimiento. v0.103 verificada por CI, incluye transición a ARNI; v0.104 verificada, añade evaluación renal fechada compartida, aclaramiento y tendencia por pauta; v0.105 permite completar requisitos in situ. Completar integración clínica pendiente antes de cierre funcional |
-| IC: accesos directos de Tratamiento | IC-FEr, IC-FEp, FEVI mejorada, diuréticos, titulación y ajustes, seguridad farmacológica: todavía pendientes como apartados de consulta independientes |
+| IC: Tratamiento | Pantalla única v0.106: perfil clínico, alertas, constantes/analítica editables, medicación, requisitos contextuales, propuesta reactiva, seguimiento y evidencia. Sustituye portada y asistente de tres pasos por decisión explícita del titular. |
+| IC: Tratamiento, registro | Conserva familias, dosis, frecuencias, conciliación y retracción de pauta; constantes y medicación se retraen al completar/confirmar. Una sola copia editable de cada dato. |
+| IC: Tratamiento, propuesta | Reutiliza motor, alternativas iSGLT2, planificación ARNI, contexto renal y ajustes en tarjeta. Los enlaces a datos pendientes abren el panel/pauta en la misma pantalla; clasificación conserva acceso y retorno. Completar algoritmos pendientes, no certificar uso clínico. |
+| IC: accesos de consulta directa antiguos | Retirados de la interfaz principal; sus rutas se resuelven a Tratamiento. Referencias y futuras herramientas reutilizarán el motor, sin reintroducir menús o pasos redundantes. |
 | IC: Optimización | Pendiente como módulo independiente; parte de la lógica ya reside en el motor terapéutico |
 | IC: Seguimiento / Comorbilidades / Derivación / IC avanzada | Pendientes |
 | IC: IC descompensada | Acceso prioritario y alertas de seguridad; contenido asistencial completo pendiente |
@@ -85,16 +84,16 @@ Ruta: `#ic/tratamiento/asistente/propuesta`. Función de interfaz: `therapyStepT
 
 El asistente tiene tres pasos: (1) perfil y seguridad; (2) medicación actual; (3) propuesta de tratamiento. Los dos primeros existen. No volver a diseñarlos desde cero. El titular aprobó la maqueta de paso 3 y se implementó en v0.102: perfil compacto con constantes y unidades; tratamiento por completar (opciones iSGLT2 mutuamente excluyentes, comprobaciones compartidas); optimización agrupada por pauta actual; seguimiento y evidencia desplegable. Las alertas accionables permanecen visibles y el caso urgente tiene prioridad. Las secciones vacías se omiten. Desde la propuesta se puede abrir directamente la pauta y su contexto existente en el paso 2, sin nuevo formulario. No interpretar ausencia de actuación como recomendación de mantenimiento.
 
-La v0.102 superó CI nativo y Chromium/WebKit. En v0.103 se añade, solo dentro de la actuación de sustitución por ARNI, la última dosis real o prevista, primera dosis prevista y comprobación de plan sin solapamiento. El motor calcula intervalo (36 h si IECA) y límite horario teórico; no prescribe ni modifica la medicación, no certifica retirada real. La interfaz aprobada se mantiene. En v0.104 se incorpora un único desplegable de analítica renal compartida, fecha de extracción (no fecha de entrada), CrCl separado del FG indexado, confirmación de vigencia/estabilidad y comparación con valor previo fechado dentro de cada actuación pertinente. Se integran referencias específicas de CIMA para enalapril, ramipril y eplerenona. No deducir CrCl de FG ni certificar lesión renal aguda o elegibilidad por una cifra aislada. El titular detectó que los requisitos pendientes eran difíciles de localizar y pidió poder rellenarlos directamente. En v0.105 se muestran exclusivamente constantes/analítica ausentes, pautas incompletas y confirmaciones pendientes en la propia propuesta; los requisitos editables de titulación aparecen en la tarjeta de cada medicamento. Los datos renales compartidos tienen acceso directo al desplegable y la clasificación que requiere evaluación completa dispone de enlace y retorno a propuesta. No se convierte una alerta clínica en un simple tick ni se relajan los bloqueos; urgencia conserva prioridad. **Continuar ajustes específicos**, no volver a diseñar ni repetir auditoría general.
+La v0.102 superó CI nativo y Chromium/WebKit. En v0.103 se añade, solo dentro de la actuación de sustitución por ARNI, la última dosis real o prevista, primera dosis prevista y comprobación de plan sin solapamiento. El motor calcula intervalo (36 h si IECA) y límite horario teórico; no prescribe ni modifica la medicación, no certifica retirada real. La interfaz aprobada se mantiene. En v0.104 se incorpora un único desplegable de analítica renal compartida, fecha de extracción (no fecha de entrada), CrCl separado del FG indexado, confirmación de vigencia/estabilidad y comparación con valor previo fechado dentro de cada actuación pertinente. Se integran referencias específicas de CIMA para enalapril, ramipril y eplerenona. No deducir CrCl de FG ni certificar lesión renal aguda o elegibilidad por una cifra aislada. El titular detectó que los requisitos pendientes eran difíciles de localizar y pidió poder rellenarlos directamente. En v0.105 se muestran exclusivamente constantes/analítica ausentes, pautas incompletas y confirmaciones pendientes en la propia propuesta; los requisitos editables de titulación aparecen en la tarjeta de cada medicamento. Los datos renales compartidos tienen acceso directo al desplegable y la clasificación que requiere evaluación completa dispone de enlace y retorno a propuesta. No se convierte una alerta clínica en un simple tick ni se relajan los bloqueos; urgencia conserva prioridad. **Decisión posterior del titular (v0.106):** sustituir portada y tres pasos por una única pantalla de Tratamiento. Se conservan el motor y todos los datos; no duplicar formularios. La propuesta se recalcula al modificar datos válidos; alertas prioritarias fuera de los acordeones; los campos inválidos de constantes no conservan silenciosamente la cifra previa. Las rutas antiguas muestran la misma pantalla. Seguimiento/evidencia desplegables. Los cambios de medicación invalidan conciliación; se mantiene evaluación urgente separada. **Continuar ajustes específicos**, no volver a diseñar ni repetir auditoría general.
 
 ### Siguiente intervención, en orden
 
-1. Confirmar CI nativo y Chromium/WebKit de v0.105, revisar el flujo directo de datos pendientes y corregir únicamente fallos concretos. v0.104 verificada.
+1. Confirmar CI nativo y Chromium/WebKit de v0.106, comprobar uso real en el entorno de pruebas y corregir fallos concretos. v0.104 sigue siendo el corte anterior con CI integral confirmado.
 2. Continuar los ajustes, interrupciones y reintroducciones específicas por fármaco, reutilizando el nuevo contexto renal. Priorizar ARM (eplerenona/finerenona/espironolactona según presentación e indicación) y después iSGLT2 y diuréticos; no convertir referencia inicial ni límite de ficha en decisión automática. Completar captura pertinente de basal de finerenona y criterios de reinicio. No crear un formulario general.
 3. Revisar la interfaz y el resultado individualizado con casos ficticios representativos, mantener el diseño aprobado. La planificación temporal de transición a ARNI ya está implementada; falta completar la elección individualizada de dosis y demás criterios de elegibilidad cuando se disponga de fuentes y datos suficientes.
 4. Verificar escenarios positivos, negativos, límites, privacidad y regresiones. Actualizar README y registro clínico técnico. Cerrar el asistente funcional solo al satisfacer criterios de aceptación; no confundirlo con autorización de uso clínico.
 
-Después, desarrollar los apartados de consulta directa de Tratamiento, reutilizando el mismo motor. El orden de esas pantallas y de los módulos posteriores es una propuesta de continuidad, no una aprobación anticipada del diseño: mantener desarrollo secuencial y acordar cada nuevo apartado con el titular.
+Después, completar las herramientas de Tratamiento integradas en la pantalla única, reutilizando el mismo motor. No recuperar portada ni asistente independiente. Acordar cada módulo posterior con el titular.
 
 ### Criterios de aceptación del asistente
 
@@ -141,7 +140,7 @@ Antes de modificar, comprobar rama y estado actual. Si existen cambios posterior
 
 ## 7. Validación y pendientes técnicos/clínicos
 
-Último corte con CI integral confirmado: `af20d8972f37aef37266d635bff639645964360b` (v0.104). La v0.105 está implementada y sus pruebas actualizadas; no atribuirle automáticamente los resultados anteriores.
+Último corte con CI integral confirmado: `af20d8972f37aef37266d635bff639645964360b` (v0.104). v0.106 modifica presentación y navegación, no reglas del motor; confirmar sus propios resultados de CI.
 
 | Control | Resultado al 28/11/2026 |
 | --- | --- |
@@ -189,6 +188,7 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 | 28/11/2026 · 14 | v0.105: respuesta a dificultad de localizar requisitos. Campos faltantes directamente editables, confirmaciones, pautas y requisitos de ajuste, acceso renal compartido, enlaces de clasificación y retorno; sin relajar bloqueos | Motor 3d6f8e63; tests 96c4ea31 (108/108 aisladas); UI 3e17f146 / e8504a85; CSS f30be3c5; QA df37f837 / 88cf1771; shell f5ded36f. CI nativo 124/124 y sintaxis superados; primer navegador fallido; nueva comprobación pendiente |
 | 28/11/2026 · 15 | El titular muestra captura de la versión publicada v0.101: todavía tiene avisos genéricos sin acceso directo. La mejora v0.105 continúa aislada. Revisar CI de navegador antes de habilitar una versión de prueba accesible en móvil, sin publicar en producción sin autorización | Run 46164914835 falló por timeout de confirmación; corrección de prueba observada en la rama (click y espera de desaparición), resultado posterior no verificado |
 | 28/11/2026 · 16 | Titular autoriza entorno independiente de pruebas; creado cahreme-pruebas en Vercel, v0.105 desplegada desde 9302bf23. GitHub Pages permanece v0.101 | READY dpl_7j8bfTpajTVaZaaXELoCXrTaUKb4; 124/124 en build Vercel; acceso móvil y repetición de navegador por verificar |
+| 28/11/2026 · 17 | Titular aprueba Tratamiento en pantalla única. v0.106 elimina portada de consulta y pasos 1–3; reutiliza contexto clínico, motor, registro, avisos y requisitos. Actualización reactiva; un solo editor por dato; rutas antiguas compatibles. | UI ab1f4299, CSS 5b36c575, shell 06ce5142/687b5d62, tests 02858666/6fc48d21. CI 46181939452/46181939464 en ejecución; despliegue nuevo por confirmar |
 
 ## 9. Protocolo de actualización y relevo de chat
 
@@ -201,4 +201,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** continuar en `audit/ic-validacion-clinica` sobre v0.105. Distribución aprobada y v0.104 verificada; transición ARNI, contexto renal y entrada directa de requisitos integrados. Confirmar checks v0.105 y comprobar facilidad de uso; después continuar ajustes, interrupciones/reintroducciones de ARM y restantes familias, usando contexto compartido. No repetir diseño ni auditorías generales; no tocar otras pantallas aprobadas, no fusionar ni publicar. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** continuar en `audit/ic-validacion-clinica` sobre v0.106. Tratamiento es una única pantalla, no recrear el asistente por pasos. Confirmar CI y acceso a la versión de pruebas; continuar ajustes, interrupciones/reintroducciones de ARM y restantes familias, usando contexto compartido. No tocar otras pantallas aprobadas ni fusionar/publicar en GitHub Pages. Actualizar README al finalizar cada bloque.
