@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 28/11/2026. Punto de reanudación: IC → Tratamiento (pantalla única v0.106 aprobada e implementada). Confirmar CI y valorar el flujo en el entorno de pruebas; continuar ajustes farmacológicos pendientes.**
+**Actualizado: 28/11/2026. Punto de reanudación: IC → Tratamiento, pantalla única v0.107. Corregida distribución de clasificación abierta desde Tratamiento; verificar nuevo CI y experiencia móvil.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,12 +11,12 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz en rama de trabajo | v0.106 (Tratamiento unificado) |
+| Versión de interfaz en rama de trabajo | v0.107 (Tratamiento unificado, retorno en cabecera) |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `audit/ic-validacion-clinica` |
 | Integración | [PR #12 en borrador](https://github.com/olsanju-hub/CaReMe/pull/12), hacia la rama del prototipo |
-| Último corte de código verificado íntegramente (CI) | `af20d8972f37aef37266d635bff639645964360b` (v0.104) |
-| Corte v0.106 implementado | `6fc48d2151481c43e27203ef1c00098781568bdc` (CI nativo 124/124 superado; navegador pendiente) |
+| Último corte de código verificado íntegramente (CI) | `6fc48d2151481c43e27203ef1c00098781568bdc` (v0.106) |
+| Corte v0.107 implementado | `a92b6e3ffa2df5506304b92a458e8d4c8911dca3` (CI y despliegue pendientes de confirmar al registrar) |
 | Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/), sin modificar durante este trabajo |
 | Entorno independiente de pruebas | [CaHReMe v0.106 (alias de rama)](https://cahreme-pruebas-git-audit-ic-valid-592921-olsanju-hubs-projects.vercel.app), Vercel READY, commit `c0d6a3f59a29f089f5b5eaf48efedf58ce49e6f9`. Acceso protegido. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
@@ -90,7 +90,7 @@ La v0.102 superó CI nativo y Chromium/WebKit. En v0.103 se añade, solo dentro 
 
 ### Siguiente intervención, en orden
 
-1. Confirmar CI nativo y Chromium/WebKit de v0.106, comprobar uso real en el entorno de pruebas y corregir fallos concretos. v0.104 sigue siendo el corte anterior con CI integral confirmado.
+1. Confirmar CI nativo y Chromium/WebKit de v0.107 y comprobar la corrección del ancho de clasificación desde Tratamiento en iPhone. v0.106 superó ambos checks, pero el titular encontró un defecto visual no cubierto por esas pruebas.
 2. Continuar los ajustes, interrupciones y reintroducciones específicas por fármaco, reutilizando el nuevo contexto renal. Priorizar ARM (eplerenona/finerenona/espironolactona según presentación e indicación) y después iSGLT2 y diuréticos; no convertir referencia inicial ni límite de ficha en decisión automática. Completar captura pertinente de basal de finerenona y criterios de reinicio. No crear un formulario general.
 3. Revisar la interfaz y el resultado individualizado con casos ficticios representativos, mantener el diseño aprobado. La planificación temporal de transición a ARNI ya está implementada; falta completar la elección individualizada de dosis y demás criterios de elegibilidad cuando se disponga de fuentes y datos suficientes.
 4. Verificar escenarios positivos, negativos, límites, privacidad y regresiones. Actualizar README y registro clínico técnico. Cerrar el asistente funcional solo al satisfacer criterios de aceptación; no confundirlo con autorización de uso clínico.
@@ -142,7 +142,7 @@ Antes de modificar, comprobar rama y estado actual. Si existen cambios posterior
 
 ## 7. Validación y pendientes técnicos/clínicos
 
-Último corte con CI integral confirmado: `af20d8972f37aef37266d635bff639645964360b` (v0.104). v0.106 modifica presentación y navegación, no reglas del motor; confirmar sus propios resultados de CI.
+Último corte con CI integral confirmado: `6fc48d2151481c43e27203ef1c00098781568bdc` (v0.106; check y navegador success). v0.107 corrige únicamente presentación y retorno desde clasificación; confirmar sus resultados propios.
 
 | Control | Resultado al 28/11/2026 |
 | --- | --- |
@@ -153,7 +153,7 @@ Antes de modificar, comprobar rama y estado actual. Si existen cambios posterior
 | P5, optimización | Reglas y referencias diferenciadas; faltan algoritmos y datos longitudinales específicos |
 | Pruebas del motor | v0.105: 108/108 en adaptador aislado; v0.104: 107/107 en adaptador aislado antes de integración final; v0.103: 105/105. v0.102: 103/103; comparación de 576 escenarios ficticios con v0.101: 576/576 iguales en decisiones, bloqueadores, alertas y valores, excluidos metadatos de presentación. No equivale a validación clínica |
 | Node.js / sintaxis | v0.102 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46154762030), 119/119 pruebas nativas y sintaxis (expectativa fija de caché corregida). v0.103 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46158129963), 121/121 pruebas nativas y sintaxis. v0.104 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46158992888), 123/123 y sintaxis. v0.105 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46164914793), 124/124 y sintaxis; v0.106 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46181939452), 124/124 y sintaxis |
-| Chromium + WebKit | v0.102 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46154762015), alternativas, respuesta compartida, pauta actual y navegación contextual. v0.103: [success, escenarios de transición](https://github.com/olsanju-hub/CaReMe/actions/runs/46158129964). v0.104: [success, escenarios renales](https://github.com/olsanju-hub/CaReMe/actions/runs/46158992877). v0.105: [primer navegador fallido](https://github.com/olsanju-hub/CaReMe/actions/runs/46164914835), timeout de locator.check al desaparecer la confirmación de analítica; en la rama ya consta selector click + espera de desaparición, resultado posterior aún no verificado. v0.106 [navegador en ejecución](https://github.com/olsanju-hub/CaReMe/actions/runs/46181939464). |
+| Chromium + WebKit | v0.102 [success](https://github.com/olsanju-hub/CaReMe/actions/runs/46154762015), alternativas, respuesta compartida, pauta actual y navegación contextual. v0.103: [success, escenarios de transición](https://github.com/olsanju-hub/CaReMe/actions/runs/46158129964). v0.104: [success, escenarios renales](https://github.com/olsanju-hub/CaReMe/actions/runs/46158992877). v0.105: [primer navegador fallido](https://github.com/olsanju-hub/CaReMe/actions/runs/46164914835), timeout de locator.check al desaparecer la confirmación de analítica; en la rama ya consta selector click + espera de desaparición, resultado posterior aún no verificado. v0.106 [navegador success](https://github.com/olsanju-hub/CaReMe/actions/runs/46181939464). |
 | Validación clínica independiente | Pendiente |
 | Publicación / integración | No autorizada en este corte; PR borrador |
 
@@ -191,6 +191,7 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 | 28/11/2026 · 15 | El titular muestra captura de la versión publicada v0.101: todavía tiene avisos genéricos sin acceso directo. La mejora v0.105 continúa aislada. Revisar CI de navegador antes de habilitar una versión de prueba accesible en móvil, sin publicar en producción sin autorización | Run 46164914835 falló por timeout de confirmación; corrección de prueba observada en la rama (click y espera de desaparición), resultado posterior no verificado |
 | 28/11/2026 · 16 | Titular autoriza entorno independiente de pruebas; creado cahreme-pruebas en Vercel, v0.105 desplegada desde 9302bf23. GitHub Pages permanece v0.101 | READY dpl_7j8bfTpajTVaZaaXELoCXrTaUKb4; 124/124 en build Vercel; acceso móvil y repetición de navegador por verificar |
 | 28/11/2026 · 17 | Titular aprueba Tratamiento en pantalla única. v0.106 elimina portada de consulta y pasos 1–3; reutiliza contexto clínico, motor, registro, avisos y requisitos. Actualización reactiva; un solo editor por dato; rutas antiguas compatibles. | UI ab1f4299, CSS 5b36c575, shell 06ce5142/687b5d62, tests 02858666/6fc48d21. CI 46181939452 success 124/124; navegador 46181939464 pendiente. Vercel READY dpl_FAmewbWvur5KmokeTtPND9xaQTpR; alias de rama actualizado |
+| 28/11/2026 · 18 | Captura del titular v0.106: botón de retorno externo al contenedor ocupaba una columna lateral y comprimía estadio. v0.107 integra retorno en cabecera, evita disposición horizontal y conserva ancho máximo de escritorio. Los resultados no urgentes vuelven a Tratamiento cuando es el origen; circuito urgente sin cambios. | UI 368aa694; CSS 9d45f19f/5c6e3f58; QA b28b42c1/a92b6e3f; shell 31d7ad8b/7f632048. Prueba específica de ancho y retorno añadida; CI y despliegue pendientes de confirmar |
 
 ## 9. Protocolo de actualización y relevo de chat
 
@@ -203,4 +204,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** continuar en `audit/ic-validacion-clinica` sobre v0.106. Tratamiento es una única pantalla, no recrear el asistente por pasos. Confirmar CI y acceso a la versión de pruebas; continuar ajustes, interrupciones/reintroducciones de ARM y restantes familias, usando contexto compartido. No tocar otras pantallas aprobadas ni fusionar/publicar en GitHub Pages. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** continuar en `audit/ic-validacion-clinica` sobre v0.107. Tratamiento es una única pantalla, no recrear el asistente por pasos. Confirmar CI y acceso a la versión de pruebas; continuar ajustes, interrupciones/reintroducciones de ARM y restantes familias, usando contexto compartido. No tocar otras pantallas aprobadas ni fusionar/publicar en GitHub Pages. Actualizar README al finalizar cada bloque.
