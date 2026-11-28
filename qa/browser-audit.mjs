@@ -10,32 +10,28 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.105/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.106/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
    await page.locator('[data-action="ic-section"][data-section="tratamiento"]').click();await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
    assert.match(await page.locator('.treatment-profile').innerText(),/Perfil clínico pendiente/);
-   assert.equal(await page.locator('.treatment-grid [data-action="treatment-section"]').count(),6);
-   assert.equal(await page.locator('.treatment-page input,.treatment-page select').count(),0);
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Tratamiento sin desbordamiento horizontal');
-   if(name==='webkit-mobile')assert.ok(await page.locator('.treatment-grid').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Consulta directa visible');
-   await page.screenshot({path:'qa-results/'+name+'-treatment-home.png',fullPage:true});
-   await page.locator('[data-action="treatment-section"][data-section="asistente"]').click();await page.getByRole('heading',{name:'Asistente terapéutico',exact:true}).waitFor();
+   assert.equal(await page.locator('.therapy-progress,.treatment-grid').count(),0);
    assert.equal(await page.locator('[data-therapy-input]').count(),5);
    assert.equal(await page.locator('[data-therapy-confirm]').isDisabled(),true);
-   for(const [k,v] of [['sbp','120'],['dbp','75'],['hr','68'],['egfr','48'],['potassium','4,5']]){await page.locator('[data-therapy-input="'+k+'"]').fill(v);await page.locator('[data-therapy-input="'+k+'"]').press('Tab');}
+   assert.equal(await page.locator('[data-panel="treatment-vitals"]').evaluate(e=>e.open),true);
+   for(const [k,v] of [['sbp','120'],['dbp','75'],['hr','68'],['egfr','48'],['potassium','4,5']]){await page.locator('[data-therapy-input="'+k+'"]').fill(v);}
    await page.locator('[data-therapy-confirm]').check();
-   await page.locator('[data-therapy-input="potassium"]').fill('4,6');await page.locator('[data-therapy-input="potassium"]').press('Tab');
+   const vitals=page.locator('[data-panel="treatment-vitals"]');
+   assert.equal(await vitals.evaluate(e=>e.open),false);
+   await vitals.locator(':scope > summary').click();
+   await page.locator('[data-therapy-input="potassium"]').fill('4,6');
    assert.equal(await page.locator('[data-therapy-confirm]').isChecked(),false);
    await page.locator('[data-therapy-confirm]').check();
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Asistente sin desbordamiento horizontal');
-   await page.screenshot({path:'qa-results/'+name+'-therapy-step1.png',fullPage:true});
-   await page.locator('[data-action="therapy-next"]').click();await page.getByRole('heading',{name:'Medicación actual',exact:true}).waitFor();
    assert.equal(await page.locator('.med-accordion').count(),0);
    assert.equal(await page.locator('.med-catalog-family').count(),7);
-   assert.equal(await page.locator('.medication-page select').count(),0);
-   await page.screenshot({path:'qa-results/'+name+'-therapy-step2-empty.png',fullPage:true});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Tratamiento único sin desbordamiento');
+   await page.screenshot({path:'qa-results/'+name+'-treatment-home.png',fullPage:true});
    const choose=(id,key,v)=>page.locator('[data-action="med-choice"][data-med-id="'+id+'"][data-med-field="'+key+'"][data-med-value="'+v+'"]').click();
    const panel=id=>page.locator('[data-med-row="'+id+'"]');
    const add=async drug=>{const c=page.locator('[data-panel="med-catalog"]');if(!await c.evaluate(e=>e.open))await c.locator(':scope > summary').click();await page.locator('[data-action="med-add-named"][data-med-drug="'+drug+'"]').click();};
@@ -60,29 +56,31 @@ try{
    assert.equal(await page.locator('[data-panel="med-monitoring"]').count(),0);
    await page.locator('[data-med-row="extra-5"] > summary').evaluate(e=>{e.parentElement.open=true;});
    await page.locator('[data-action="med-remove"][data-med-id="extra-5"]').click();
-   await page.locator('[data-med-confirm]').check();await panel('extra-2').locator(':scope > summary').click();await choose('extra-2','quick-dose','5');assert.equal(await page.locator('[data-med-confirm]').isChecked(),false);
+   await page.locator('[data-med-confirm]').check();await page.locator('[data-panel="treatment-medication"] > summary').click();await panel('extra-2').locator(':scope > summary').click();await choose('extra-2','quick-dose','5');assert.equal(await page.locator('[data-med-confirm]').isChecked(),false);
    await page.locator('[data-panel="med-custom-extra-2"]>summary').click();await page.locator('input[data-med-id="extra-2"][data-med-field="dose"]').fill('6,25');assert.equal(await panel('extra-2').evaluate(e=>e.open),true);
    await page.locator('[data-action="med-done"][data-med-id="extra-2"]').click();
    await page.locator('[data-med-confirm]').check();assert.equal(await page.locator('.med-accordion').count(),2);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Medicación sin desbordamiento horizontal');
    await page.screenshot({path:'qa-results/'+name+'-therapy-step2-filled.png',fullPage:true});
-   await page.locator('[data-action="therapy-proposal"]').click();await page.getByRole('heading',{name:'Propuesta de tratamiento',exact:true}).waitFor();await page.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).waitFor();assert.equal(await page.locator('.proposal-action').count(),0);
-   await page.getByRole('button',{name:'Revisar medicación ›',exact:true}).click();await page.getByRole('heading',{name:'Medicación actual',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).waitFor();assert.equal(await page.locator('.proposal-action').count(),0);
+   await page.locator('[data-panel="treatment-medication"] > summary').click();
    assert.match(await panel('extra-1').innerText(),/24\/26/);assert.match(await panel('extra-2').innerText(),/6,25/);assert.equal(await page.locator('[data-med-confirm]').isChecked(),true);
-   await page.locator('[data-action="therapy-first"]').click();await page.getByRole('heading',{name:'Asistente terapéutico',exact:true}).waitFor();
+   await page.locator('[data-panel="treatment-vitals"] > summary').click();
    assert.equal(await page.locator('[data-therapy-input="sbp"]').inputValue(),'120');assert.equal(await page.locator('[data-therapy-confirm]').isChecked(),true);
-   await page.locator('.therapy-page .ic-back').click();await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>location.hash),'#ic/tratamiento');
    // Reset the isolated demonstration before the existing diagnostic audit.
    await page.locator('.treatment-page .app-home-link').click();await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();
    await page.reload();await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();
    await page.locator('[data-pathology="ic"]').click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    await page.locator('[data-action="ic-section"][data-section="tratamiento"]').click();await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
-   for(const id of ['fer','fep','mejorada','diureticos','ajustes','seguridad']){
-    await page.locator('[data-action="treatment-section"][data-section="'+id+'"]').click();await page.getByRole('heading',{name:'Pendiente de desarrollo'}).waitFor();
-    await page.locator('[data-action="treatment-home"]').click();await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+   for(const legacy of ['asistente','asistente/medicacion','asistente/propuesta','referencias']){
+    await page.evaluate(id=>{location.hash='ic/tratamiento/'+id;},legacy);
+    await page.locator('.unified-treatment').waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Tratamiento',exact:true}).count(),1);
+    assert.equal(await page.locator('.therapy-progress').count(),0);
    }
-   await page.locator('[data-action="treatment-evidence"]').click();await page.getByRole('heading',{name:'Evidencia científica',exact:true}).waitFor();
-   await page.locator('[data-action="treatment-home"]').click();await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+   await page.evaluate(()=>{location.hash='ic/tratamiento';});
+   await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
    await page.locator('.treatment-page .ic-back').click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    for(const id of ['optimizacion','seguimiento','comorbilidades','derivacion','avanzada','calculadoras','farmacoteca','evidencia','descompensada']){
     await page.locator('[data-section="'+id+'"]').first().click();await page.getByRole('heading',{name:'Pendiente de desarrollo'}).waitFor();await page.getByRole('button',{name:'Insuficiencia cardiaca',exact:false}).first().click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
@@ -348,18 +346,13 @@ try{
     // Same fictional case; verify progressive disclosure and candidate-specific safety.
     await nyp.evaluate(()=>{location.hash='ic/clasificacion/nyha';});
     await nyp.getByRole('heading',{name:'Clase funcional',exact:true}).waitFor();await nyp.locator('[data-nyha="II"]').check();
-    await nyp.evaluate(()=>{location.hash='ic/tratamiento/asistente';});
-    await nyp.getByRole('heading',{name:'Asistente terapéutico',exact:true}).waitFor();
-    // Enter missing values and confirm directly in the proposal, without revisiting steps.
-    await nyp.evaluate(()=>{location.hash='ic/tratamiento/asistente/propuesta';});
-    await nyp.getByRole('heading',{name:'Propuesta de tratamiento',exact:true}).waitFor();
-    const direct=nyp.locator('[data-proposal-form="profile"]');
-    for(const [k,v] of [['sbp','118'],['dbp','72'],['hr','76'],['egfr','65'],['potassium','4,3']]){const field=direct.locator('[name="'+k+'"]');if(await field.count())await field.fill(v);}
-    await direct.locator('button[type="submit"]').click();
-    await nyp.locator('[data-proposal-confirm="labs"]').click();await nyp.locator('[data-proposal-confirm="labs"]').waitFor({state:'detached'});
-    await nyp.locator('[data-proposal-confirm="medication"]').click();await nyp.locator('[data-proposal-confirm="medication"]').waitFor({state:'detached'});
-    assert.equal(await nyp.locator('.proposal-missing').count(),0);
+    await nyp.evaluate(()=>{location.hash='ic/tratamiento';});
+    await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+    for(const [k,v] of [['sbp','118'],['dbp','72'],['hr','76'],['egfr','65'],['potassium','4,3']])await nyp.locator('[data-therapy-input="'+k+'"]').fill(v);
+    await nyp.locator('[data-therapy-confirm]').check();
+    await nyp.locator('[data-med-confirm]').check();
     assert.equal(await nyp.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).count(),0);
+    assert.equal(await nyp.evaluate(()=>location.hash),'#ic/tratamiento');
     await nyp.screenshot({path:'qa-results/'+name+'-inline-proposal.png',fullPage:true});
     assert.equal(await nyp.locator('[data-action="therapy-risk"]:visible').count(),0);
     const beta=nyp.locator('[data-panel="proposal-Bisoprolol"]');
@@ -386,18 +379,18 @@ try{
     assert.equal(await nyp.getByRole('heading',{name:'Prioridad urgente',exact:true}).count(),0);
     assert.ok(await nyp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Propuesta contextual sin desbordamiento');
     await nyp.screenshot({path:'qa-results/'+name+'-candidate-safety.png',fullPage:true});
-    // Reuse the existing medication row and context from the proposal.
-    await nyp.locator('.proposal-page .ic-back').click();await nyp.getByRole('heading',{name:'Medicación actual',exact:true}).waitFor();
+    // Add medication without leaving the same screen.
+    const nmed=nyp.locator('[data-panel="treatment-medication"]');
+    if(!await nmed.evaluate(e=>e.open))await nmed.locator(':scope > summary').click();
     const ncatalog=nyp.locator('[data-panel="med-catalog"]');
     if(!await ncatalog.evaluate(e=>e.open))await ncatalog.locator(':scope > summary').click();
     await nyp.locator('[data-action="med-add-named"][data-med-drug="Bisoprolol"]').click();
-    // Incomplete regimen: complete the missing dose and frequency from the result.
-    await nyp.locator('[data-action="therapy-proposal"]').click();
-    await nyp.getByRole('heading',{name:'Propuesta de tratamiento',exact:true}).waitFor();
-    const inlineMed=nyp.locator('[data-proposal-form="medication"][data-proposal-row="extra-1"]');
-    await inlineMed.locator('[name="dose"]').fill('2,5');await inlineMed.locator('[name="frequency"]').selectOption('24');
-    await inlineMed.locator('button[type="submit"]').click();await nyp.locator('[data-proposal-confirm="medication"]').click();await nyp.locator('[data-proposal-confirm="medication"]').waitFor({state:'detached'});
-    assert.equal(await nyp.locator('[data-proposal-form="medication"]').count(),0);
+    assert.equal(await nyp.locator('.proposal-action').count(),0);
+    await nyp.locator('[data-med-id="extra-1"][data-med-field="quick-dose"][data-med-value="2,5"]').click();
+    await nyp.locator('[data-med-id="extra-1"][data-med-field="frequency"][data-med-value="24"]').click();
+    await nyp.locator('[data-med-confirm]').check();
+    assert.equal(await nmed.evaluate(e=>e.open),false);
+    assert.equal(await nyp.evaluate(()=>location.hash),'#ic/tratamiento');
     const current=nyp.locator('[data-proposal-medication="extra-1"]');
     assert.match(await current.innerText(),/Bisoprolol/);assert.match(await current.innerText(),/2,5 mg \/ 24 h/);
     assert.equal(await current.locator('details[open]').count(),0);
@@ -409,7 +402,7 @@ try{
     assert.equal(await current.locator('[data-proposal-form="adjustment"]').count(),0);assert.match(await current.innerText(),/3,75 mg/);
     await nyp.screenshot({path:'qa-results/'+name+'-therapy-step3.png',fullPage:true});
     await current.locator('[data-action="proposal-edit-medication"]').click();
-    await nyp.getByRole('heading',{name:'Medicación actual',exact:true}).waitFor();
+    assert.equal(await nmed.evaluate(e=>e.open),true);
     assert.equal(await nyp.locator('[data-med-row="extra-1"]').evaluate(e=>e.open),true);
     assert.equal(await nyp.locator('[data-panel="med-context-extra-1"]').evaluate(e=>e.open),true);
     // Plan a transition on a fictional IECA regimen without altering its medication entry.
@@ -417,8 +410,8 @@ try{
     await nyp.locator('[data-action="med-add-named"][data-med-drug="Enalapril"]').click();
     await nyp.locator('[data-med-id="extra-2"][data-med-field="quick-dose"][data-med-value="5"]').click();
     await nyp.locator('[data-med-id="extra-2"][data-med-field="frequency"][data-med-value="12"]').click();
-    await nyp.locator('[data-med-confirm]').check();await nyp.locator('[data-action="therapy-proposal"]').click();
-    await nyp.getByRole('heading',{name:'Propuesta de tratamiento',exact:true}).waitFor();
+    await nyp.locator('[data-med-confirm]').check();
+    assert.equal(await nyp.evaluate(()=>location.hash),'#ic/tratamiento');
     // Shared current lab data stay reachable while changed sample dates block the proposal.
     const renal=nyp.locator('[data-panel="proposal-renal-shared"]');
     assert.equal(await renal.count(),1);assert.equal(await renal.evaluate(e=>e.open),false);
@@ -460,7 +453,7 @@ try{
     await transitionPanel.locator('[data-risk-key="angioedema"][data-risk-value="no"]').click();
     assert.ok(await nyp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Plan de transición sin desbordamiento');
     await nyp.screenshot({path:'qa-results/'+name+'-arni-transition.png',fullPage:true});
-    await nyp.locator('.proposal-page .ic-back').click();await nyp.getByRole('heading',{name:'Medicación actual',exact:true}).waitFor();
+    if(!await nmed.evaluate(e=>e.open))await nmed.locator(':scope > summary').click();
     const enalapril=nyp.locator('[data-med-row="extra-2"]');
     assert.match(await enalapril.innerText(),/Enalapril/);assert.match(await enalapril.innerText(),/5 mg \/ 12 h/);
     await nyp.evaluate(()=>{location.hash='ic/tratamiento';});
