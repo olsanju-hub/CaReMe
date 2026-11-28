@@ -1259,5 +1259,5 @@ body:has(.pearl-home) #app {
 
 /* v0.107: treatment-origin return is part of the existing navigation row. */
 #app:has(.pearl-home) > main{min-width:0;flex-direction:column;}
-#app .pearl-home{min-width:0;max-width:100%;}
+#app .pearl-home{min-width:0;}
 .inner-nav .ic-back[data-action="proposal-return"]{white-space:nowrap;}
