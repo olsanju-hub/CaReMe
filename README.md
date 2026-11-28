@@ -18,11 +18,22 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Último corte de código verificado íntegramente (CI) | `af20d8972f37aef37266d635bff639645964360b` (v0.104) |
 | Corte v0.105 implementado | `88cf1771d26430c4afc77b163be9f3a441bfb02d` (check nativo 124/124 superado; primer navegador fallido; nueva comprobación pendiente) |
 | Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/), sin modificar durante este trabajo |
+| Entorno independiente de pruebas | [CaHReMe v0.105](https://cahreme-pruebas-ije0sxue7-olsanju-hubs-projects.vercel.app), Vercel READY, commit `9302bf23182b85c41abbce676e84d72f206c6b08`. Acceso autenticado a URL de despliegue. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
 
 No fusionar, publicar ni modificar la rama de producción desde la rama de trabajo sin autorización explícita y sin resolver los criterios de salida pertinentes. No incorporar datos reales de pacientes. La sesión clínica reside en memoria; el service worker cachea recursos estáticos, no datos clínicos. Mantener esta separación.
 
 La decisión operativa actual es **continuar el desarrollo del asistente terapéutico**; los pendientes de auditoría se conservan como tareas específicas y puertas de salida, no como una orden de reiniciar todo el proyecto.
+
+### Entorno de pruebas autorizado el 28/11/2026
+
+El titular acepta un enlace separado para evaluar la interfaz en iPhone. Se ha creado el proyecto Vercel `cahreme-pruebas` en la cuenta Hobby existente. No fusionar la PR #12 ni cambiar la publicación GitHub Pages v0.101. Vercel marcó el primer despliegue como production dentro del proyecto independiente de pruebas, no como producción de GitHub Pages. Se protege la URL específica de despliegue mediante Vercel Authentication (Standard Protection: URLs de despliegue de producción y previews), no se garantiza que todos los alias sean privados. Usar el enlace específico protegido; no compartir públicamente el prototipo.
+
+- Corte desplegado: `9302bf23182b85c41abbce676e84d72f206c6b08`, v0.105; deployment `dpl_7j8bfTpajTVaZaaXELoCXrTaUKb4`, READY.
+- Enlace de este corte: https://cahreme-pruebas-ije0sxue7-olsanju-hubs-projects.vercel.app
+- Alias de rama devuelto por Vercel: https://cahreme-pruebas-git-audit-ic-valid-592921-olsanju-hubs-projects.vercel.app . Confirmar SHA y estado de cada nuevo despliegue antes de presentarlo como actualizado.
+- Compilación con Node 22 y `npm run check`: 124/124 pruebas y sintaxis superadas según logs Vercel. El directorio de salida contiene los recursos estáticos de la app, no el registro clínico ni los PDF. Configurado filtro de compilación para la rama de auditoría; futuras actualizaciones automáticas requieren verificar su resultado real.
+- El primer test de navegador de v0.105 falló por timeout al desaparecer una confirmación tras el clic. La corrección del test figura en la rama; resultado de repetición todavía no verificado. El despliegue se ofrece exclusivamente para probar con casos ficticios, no para uso asistencial. No se ha comprobado el acceso real desde el iPhone del titular.
 
 ## 2. Instrucciones permanentes de desarrollo
 
@@ -177,6 +188,7 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 | 28/11/2026 · 13 | v0.104: analítica compartida fechada, CrCl independiente, vigencia clínica y tendencia por pauta; límites de referencia de enalapril, ramipril y eplerenona; sin ajuste automático | Motor 7e1455c7 / a9160240; tests dfea01b1 (107/107 en aislado previo a integración final); UI 15593483 / c4c651b2; QA d5eff59e; shell af20d897; registro clínico 1e3001f6. CI nativo 123/123 y sintaxis superados; navegador success |
 | 28/11/2026 · 14 | v0.105: respuesta a dificultad de localizar requisitos. Campos faltantes directamente editables, confirmaciones, pautas y requisitos de ajuste, acceso renal compartido, enlaces de clasificación y retorno; sin relajar bloqueos | Motor 3d6f8e63; tests 96c4ea31 (108/108 aisladas); UI 3e17f146 / e8504a85; CSS f30be3c5; QA df37f837 / 88cf1771; shell f5ded36f. CI nativo 124/124 y sintaxis superados; primer navegador fallido; nueva comprobación pendiente |
 | 28/11/2026 · 15 | El titular muestra captura de la versión publicada v0.101: todavía tiene avisos genéricos sin acceso directo. La mejora v0.105 continúa aislada. Revisar CI de navegador antes de habilitar una versión de prueba accesible en móvil, sin publicar en producción sin autorización | Run 46164914835 falló por timeout de confirmación; corrección de prueba observada en la rama (click y espera de desaparición), resultado posterior no verificado |
+| 28/11/2026 · 16 | Titular autoriza entorno independiente de pruebas; creado cahreme-pruebas en Vercel, v0.105 desplegada desde 9302bf23. GitHub Pages permanece v0.101 | READY dpl_7j8bfTpajTVaZaaXELoCXrTaUKb4; 124/124 en build Vercel; acceso móvil y repetición de navegador por verificar |
 
 ## 9. Protocolo de actualización y relevo de chat
 
