@@ -1236,3 +1236,23 @@ body:has(.pearl-home) #app {
 .proposal-page .proposal-adjustment{padding:7px 0;margin:6px 0;border-top:1px solid #dce8ed;}
 .proposal-return{display:block;min-height:44px;margin:6px auto;max-width:95%;}
 @media(max-width:350px){.proposal-page .proposal-inline-grid{grid-template-columns:minmax(0,1fr);}}
+
+/* v0.106: one treatment screen; accordions share one clinical context. */
+.unified-treatment #unified-urgent:empty,.unified-treatment #unified-blockers:empty,.unified-treatment #med-safety:empty,.unified-treatment #unified-renal:empty,.unified-treatment #unified-follow:empty{display:none;}
+.unified-treatment .unified-panel{padding:10px 12px;margin:2px 0;}
+.unified-treatment .unified-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-weight:650;color:#174776;cursor:pointer;list-style:none;}
+.unified-treatment .unified-panel>summary::-webkit-details-marker{display:none;}
+.unified-treatment .unified-panel>summary:after{content:'›';font-size:1.3rem;transform:rotate(90deg);color:#176c86;}
+.unified-treatment .unified-panel[open]>summary:after{transform:rotate(-90deg);}
+.unified-treatment .unified-panel>summary small{display:block;color:#526e7b;font-size:.73rem;font-weight:400;margin-top:3px;}
+.unified-treatment .unified-panel-body{border-top:1px solid #dce8ed;padding-top:10px;}
+.unified-treatment .unified-panel-body .therapy-field{margin:6px 0;}
+.unified-treatment .unified-required{display:grid;gap:3px;margin-top:8px;}
+.unified-treatment .unified-required button{text-align:left;overflow-wrap:anywhere;}
+.unified-treatment .unified-result>h2{font-size:1.12rem;color:#174776;margin:4px 0;}
+.unified-treatment .unified-done{min-height:44px;}
+.unified-treatment .proposal-profile{margin:2px 0;}
+.unified-treatment .proposal-group{margin-top:9px;}
+.unified-treatment .proposal-block{margin:2px 0;}
+.unified-treatment .med-card{min-width:0;}
+.unified-treatment #unified-profile,.unified-treatment #unified-proposal,.unified-treatment #unified-blockers{min-width:0;}
