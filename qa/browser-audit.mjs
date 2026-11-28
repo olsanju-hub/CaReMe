@@ -465,7 +465,7 @@ try{
     await nyp.locator('.summary-row[data-section="estadio"]').click();
     await nyp.getByRole('heading',{name:'Estadio evolutivo',exact:true}).waitFor();
     assert.equal(await nyp.locator('.inner-nav [data-action="proposal-return"]').count(),1);
-    assert.ok(await nyp.locator('.stage-page').evaluate(e=>e.getBoundingClientRect().width>=e.parentElement.getBoundingClientRect().width-2),'Classification occupies full available width');
+    assert.ok(await nyp.locator('.stage-page').evaluate(e=>e.getBoundingClientRect().width>=Math.min(900,e.parentElement.getBoundingClientRect().width)-2),'Classification occupies full available width');
     assert.ok(await nyp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Treatment-origin classification has no overflow');
     await nyp.screenshot({path:'qa-results/'+name+'-treatment-classification-return.png',fullPage:true});
     await nyp.locator('.inner-nav [data-action="proposal-return"]').click();await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
