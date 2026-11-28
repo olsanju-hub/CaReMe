@@ -10,7 +10,7 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.106/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.107/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
@@ -459,7 +459,19 @@ try{
     await nyp.evaluate(()=>{location.hash='ic/tratamiento';});
     await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
     await nyp.locator('.treatment-profile [data-action="classification-summary"]').click();await nyp.getByRole('heading',{name:'Conclusión clínica',exact:true}).waitFor();
-    await nyp.locator('.classification-summary-page .ic-back').click();await nyp.getByRole('heading',{name:'Clasificación',exact:true}).waitFor();
+    assert.equal(await nyp.locator('main > button[data-action="proposal-return"]').count(),0);
+    assert.equal(await nyp.locator('.inner-nav [data-action="proposal-return"]').count(),1);
+    // Reproduce treatment-origin classification on a phone: full-width content.
+    await nyp.locator('.summary-row[data-section="estadio"]').click();
+    await nyp.getByRole('heading',{name:'Estadio evolutivo',exact:true}).waitFor();
+    assert.equal(await nyp.locator('.inner-nav [data-action="proposal-return"]').count(),1);
+    assert.ok(await nyp.locator('.stage-page').evaluate(e=>e.getBoundingClientRect().width>=e.parentElement.getBoundingClientRect().width-2),'Classification occupies full available width');
+    assert.ok(await nyp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Treatment-origin classification has no overflow');
+    await nyp.screenshot({path:'qa-results/'+name+'-treatment-classification-return.png',fullPage:true});
+    await nyp.locator('.inner-nav [data-action="proposal-return"]').click();await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+    assert.match(await nyp.locator('.treatment-profile').innerText(),/37 %/);
+    await nyp.evaluate(()=>{location.hash='ic/clasificacion';});
+    await nyp.getByRole('heading',{name:'Clasificación',exact:true}).waitFor();
     await nyp.locator('[data-action="classification-section"][data-section="situacion"]').click();await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
     assert.equal(await nyp.locator('.stage-question:visible').count(),2);
     await nyp.locator('.situation-recovered>summary').click();
