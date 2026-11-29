@@ -468,6 +468,26 @@ try{
     if(!await nmed.evaluate(e=>e.open))await nmed.locator(':scope > summary').click();
     const enalapril=nyp.locator('[data-med-row="extra-2"]');
     assert.match(await enalapril.innerText(),/Enalapril/);assert.match(await enalapril.innerText(),/5 mg \/ 12 h/);
+    // ARM review uses the existing medication and renal panels, not another form.
+    if(!await ncatalog.evaluate(e=>e.open))await ncatalog.locator(':scope > summary').click();
+    await nyp.locator('[data-action="med-add-named"][data-med-drug="Eplerenona"]').click();
+    await nyp.locator('[data-med-id="extra-3"][data-med-field="quick-dose"][data-med-value="25"]').click();
+    await nyp.locator('[data-med-id="extra-3"][data-med-field="frequency"][data-med-value="24"]').click();
+    await nyp.locator('[data-med-confirm]').check();
+    const armCard=nyp.locator('[data-proposal-medication="extra-3"]');
+    const armInputs=armCard.locator('[data-proposal-form="adjustment"]');
+    assert.equal(await armInputs.isVisible(),true);
+    await armInputs.locator('[name="product"]').fill('Eplerenona STADA');
+    await armInputs.locator('[name="indication"]').selectOption('hf');
+    await armInputs.locator('button[type="submit"]').click();
+    assert.match(await armCard.innerText(),/Comprobar indicación/);
+    assert.match(await armCard.innerText(),/posinfarto/);
+    assert.equal(await armCard.locator('[data-proposal-form="adjustment"]').count(),0);
+    assert.equal(await nyp.locator('[data-panel="proposal-renal-shared"]').count(),1);
+    await nyp.screenshot({path:'qa-results/'+name+'-arm-review.png',fullPage:true});
+    await armCard.locator('[data-action="proposal-edit-medication"]').click();
+    await nyp.locator('[data-action="med-remove"][data-med-id="extra-3"]').click();
+    await nyp.locator('[data-med-confirm]').check();
     await nyp.evaluate(()=>{location.hash='ic/tratamiento';});
     await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
     await nyp.locator('.treatment-profile [data-action="classification-summary"]').click();await nyp.getByRole('heading',{name:'Conclusión clínica',exact:true}).waitFor();
