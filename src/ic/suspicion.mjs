@@ -1203,7 +1203,7 @@ export const ARM_INTERRUPTION_REASONS=[['unknown','Sin precisar'],['potassium','
 export function armInterruption(ctx){return ctx.armInterruption||{drug:'',product:'',indication:'unknown',reason:'unknown',date:'',priorK:'',priorDose:'',repeated:'unknown',resolved:'unknown',review:null};}
 function armRestartSnapshot(ctx){
  const {review,...record}=armInterruption(ctx);
- return JSON.stringify([record,externalReviewSnapshot(ctx),ctx.findings,ctx.echo,ctx.stageAssessment,ctx.phenotypeAssessment,ctx.nyhaAssessment,ctx.situationAssessment]);
+ return JSON.stringify([record,externalReviewSnapshot(ctx),treatmentSafetyData(ctx).values,ctx.findings,ctx.echo,ctx.stageAssessment,ctx.phenotypeAssessment,ctx.nyhaAssessment,ctx.situationAssessment]);
 }
 export function setArmInterruption(ctx,raw){
  if(!raw||!ARM_INTERRUPTION_DRUGS.includes(raw.drug))return ctx;
@@ -1571,6 +1571,7 @@ export function treatmentProposal(ctx){
  for(const group of m.groups){
   if(absent(group.id)&&['intolerance','contraindication','notIndicated','other'].includes(group.reason)){
    deferred.add(group.id);
+   if(group.id==='mra'&&armInterruption(ctx).drug)continue;
    push('review','Revisar motivo de ausencia: '+group.label,'Consta una decisión o problema previo; no se propone iniciar ni reintroducir automáticamente esta familia.','Precisar fármaco, motivo, evolución y alternativas; confirmar que se ha resuelto la contraindicación o intolerancia.',HF_GUIDE);
   }
  }
