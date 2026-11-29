@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GROUPS,createClinicalContext,updateFinding,evaluateSuspicion,setGroupReviewed,isGroupReviewed,toggleFinding,setEvaluationReviewed,isEvaluationReviewed,diagnosticNext,diagnosticAction,setStudyResult,investigationPlan,interpretSuspicion,CLINICAL_DIMENSIONS,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,HF_MEDICATION_REFERENCE,treatmentProposal,HF_TITRATION_REFERENCE,betaBlockerReferenceStep,armPotassiumReference,echoSupportCriteria,confirmExternalMedicationReview,setAbsenceReason,raasMaintenanceReference,raasStepReference,arniTransitionReference,setTherapyRisk,candidateRiskScreen,medicationProblemReference,medicationProblemOptions,setArniTransitionField,arniTransitionPlanReference,setRenalContext,confirmRenalContext,renalContext,renalTrendReference,creatinineClearanceReference,proposalMissingData,armAdjustmentReference} from '../src/ic/suspicion.mjs';
+import {GROUPS,createClinicalContext,updateFinding,evaluateSuspicion,setGroupReviewed,isGroupReviewed,toggleFinding,setEvaluationReviewed,isEvaluationReviewed,diagnosticNext,diagnosticAction,setStudyResult,investigationPlan,interpretSuspicion,CLINICAL_DIMENSIONS,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,HF_MEDICATION_REFERENCE,treatmentProposal,HF_TITRATION_REFERENCE,betaBlockerReferenceStep,armPotassiumReference,echoSupportCriteria,confirmExternalMedicationReview,setAbsenceReason,raasMaintenanceReference,raasStepReference,arniTransitionReference,setTherapyRisk,candidateRiskScreen,medicationProblemReference,medicationProblemOptions,setArniTransitionField,arniTransitionPlanReference,setRenalContext,confirmRenalContext,renalContext,renalTrendReference,creatinineClearanceReference,proposalMissingData,armAdjustmentReference,setArmInterruption,clearArmInterruption,confirmArmRestartReview,armRestartReviewCurrent,armRestartReference} from '../src/ic/suspicion.mjs';
 const allNo=()=>({findings:{...Object.fromEntries(GROUPS.flatMap(g=>g.fields.map(([id])=>[id,'no']))),vitalsReviewed:'yes'}});
 const result=(c)=>evaluateSuspicion(c).id;
 test('Datos ausentes no son negativos',()=>assert.equal(result(createClinicalContext()),'IC-SUS-03'));
@@ -810,4 +810,36 @@ test('ARM activo aparece como revisión específica en propuesta y no se añade 
  const p=treatmentProposal(c),arm=p.actions.find(x=>x.presentation?.medicationId==='extra-1');
  assert.equal(p.status,'conditional');assert.equal(arm.kind,'review');assert.deepEqual(arm.presentation.adjustment.fields,['product','indication']);
  assert.ok(!p.actions.some(x=>x.kind==='start'&&x.candidate==='Finerenona'));
+});
+
+test('ARM suspendido: no se confunde con ausencia, referencia de reinicio eplerenona condicionada y revisión invalidada',()=>{
+ let c=proposalFixture(28);
+ const record={drug:'Eplerenona',product:'Eplerenona STADA',indication:'hf',reason:'potassium',date:armSampleDate(14),priorK:'6',resolved:'yes'};
+ c=setArmInterruption(c,record);
+ assert.equal(armRestartReference(c).status,'missing');
+ assert.equal(medicationSummary(c).active.length,0);
+ assert.ok(!treatmentProposal(c).actions.some(a=>a.kind==='start'&&['Eplerenona','Finerenona','Espironolactona'].includes(a.candidate)));
+ for(const [key,val] of [['egfrDate',armSampleDate(7)],['potassiumDate',armSampleDate(7)],['crcl','48'],['crclDate',armSampleDate(7)],['stable','yes']])c=setRenalContext(c,key,val);
+ c=confirmRenalContext(c,true);
+ assert.equal(armRestartReference(c).status,'missing');
+ c=confirmArmRestartReview(c,true);assert.match(armRestartReference(c).detail,/25 mg cada 48 h/);
+ assert.equal(treatmentProposal(c).actions.find(a=>a.presentation.armRestart).kind,'review');
+ c=setTreatmentValue(c,'potassium','5');c=confirmTreatmentLabs(c,true);
+ assert.equal(armRestartReviewCurrent(c),false);assert.equal(armRestartReference(c).status,'missing');
+ c=setRenalContext(c,'potassiumDate',armSampleDate(6));c=confirmRenalContext(c,true);assert.equal(armRestartReference(c).status,'blocked');
+ c=clearArmInterruption(c);assert.equal(armRestartReference(c),null);
+});
+test('ARM suspendido: finerenona, límites distintos y no reinicio por normalización aislada',()=>{
+ let c=proposalFixture(55);
+ c=setTreatmentValue(c,'potassium','5');c=confirmTreatmentLabs(c,true);
+ for(const [key,val] of [['egfrDate',armSampleDate(7)],['potassiumDate',armSampleDate(7)],['stable','yes']])c=setRenalContext(c,key,val);
+ c=confirmRenalContext(c,true);
+ const h={drug:'Finerenona',product:'Kerendia',indication:'hf40',reason:'potassium',date:armSampleDate(14),priorK:'6',priorDose:'20',resolved:'yes',repeated:'yes'};
+ c=setArmInterruption(c,h);assert.equal(armRestartReference(c).status,'blocked');
+ c=setArmInterruption(c,{...h,repeated:'unknown'});assert.equal(armRestartReference(c).status,'missing');
+ c=setArmInterruption(c,{...h,repeated:'no'});c=confirmArmRestartReview(c,true);assert.match(armRestartReference(c).detail,/10 mg cada 24 h/);
+ c=setArmInterruption(c,{...h,indication:'ckd-dm2'});c=confirmArmRestartReview(c,true);assert.equal(armRestartReference(c).status,'reference');
+ c=setArmInterruption(c,{...h,resolved:'no'});assert.equal(armRestartReference(c).status,'review');
+ c=setArmInterruption(c,{...h,drug:'Espironolactona',product:'Aldactone',indication:'hf'});assert.equal(armRestartReference(c).status,'review');
+ c=setArmInterruption(c,h);c=addNamedMedication(c,'Finerenona');assert.equal(armRestartReference(c).status,'blocked');
 });
