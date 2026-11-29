@@ -1369,7 +1369,7 @@ export function proposalMissingData(ctx){
  const profileFields=d.missing.map(key=>({key,label:fields[key][0],unit:fields[key][1]}));
  const classification=r.pending.map(x=>({section:x.section,label:x.label}));
  if(!Number.isFinite(r.ef)&&!classification.some(x=>x.section==='fenotipo'))classification.push({section:'fenotipo',label:'Registrar FEVI'});
- if(r.situation!=='compensated'&&!classification.some(x=>x.section==='situacion'))classification.push({section:'situacion',label:'Revisar estabilidad y congestión'});
+ if(r.situation!=='compensated'&&r.situation!=='congested'&&!classification.some(x=>x.section==='situacion'))classification.push({section:'situacion',label:'Revisar estabilidad y congestión'});
  if((r.next.kind!=='treatment'||!r.clinicalHF)&&!classification.length)classification.push({section:'conclusion',label:'Revisar clasificación e IC clínica'});
  const medRows=[...new Set(m.missing.map(x=>x.id))].map(id=>{
   const row=[...m.groups,...m.additional].find(x=>x.id===id);
@@ -1428,7 +1428,8 @@ export function treatmentProposal(ctx){
  if(alerts.some(a=>a.level==='amber'))blockers.push('Revisar las alertas de dosis, frecuencia o interacción antes de plantear cambios.');
  if(r.next.kind==='advanced')blockers.push('Valorar IC avanzada con el equipo especializado.');
  else if(r.next.kind!=='treatment'||!r.clinicalHF||!Number.isFinite(r.ef))blockers.push('Completar clasificación y confirmar IC clínica.');
- if(r.situation!=='compensated')blockers.push('Confirmar estabilidad sin congestión antes de optimizar el tratamiento crónico. Si hay congestión, valorar diuresis y gravedad.');
+ const congested=r.situation==='congested';
+ if(!congested&&r.situation!=='compensated')blockers.push('Completar valoración de la situación clínica y seguridad antes de optimizar el tratamiento crónico.');
  if(d.missing.length||!d.labsConfirmed||d.pressureDiscordant)blockers.push('Completar constantes y confirmar función renal y potasio vigentes.');
  if(sbp!==null&&sbp<90)blockers.push('PAS inferior a 90 mmHg: confirmar medida, síntomas y perfusión antes de intensificar; si hay inestabilidad o hipoperfusión, priorizar atención urgente.');
  if(hr!==null&&hr<50)blockers.push('FC inferior a 50 lpm: revisar ritmo, síntomas y fármacos cronotropos antes de intensificar. Umbral conservador del prototipo; no implica suspender automáticamente.');
@@ -1439,6 +1440,22 @@ export function treatmentProposal(ctx){
  if(r.nyha==='IV')blockers.push('NYHA IV: evaluación especializada antes de la intensificación ambulatoria.');
  const result=(status)=>({status,profile:r,values:d.values,actions,blockers,urgent,alerts,source:HF_GUIDE,renal:renalContext(ctx),missingData:status==='review'?proposalMissingData(ctx):null});
  if(urgent.length||blockers.length)return result(urgent.length?'urgent':'review');
+ // Assessed congestion with stability is not an incomplete field.
+ // No automatic dose, route, or assumption of outpatient suitability.
+ if(congested){
+  const loops=m.active.filter(row=>['Furosemida','Torasemida'].includes(row.drug));
+  const otherDiuretic=m.familyStatus.find(x=>x.id==='diuretic')?.members?.length;
+  const absence=m.groups.find(x=>x.id==='diuretic')?.reason;
+  push('review','Valorar gravedad y descongestión','Congestión clínica registrada con estabilidad comprobada. Priorizar aliviar la sobrecarga y determinar el ámbito asistencial; no se presupone que el manejo ambulatorio sea adecuado.','Reevaluar disnea, oxigenación, perfusión, presión arterial, volemia y desencadenantes. Si aparece deterioro o alarma, valoración urgente.',HF_GUIDE,null,{section:'review',label:'Prioridad clínica'});
+  if(loops.length===1){
+   const loop=loops[0];
+   push('review','Revisar '+loop.drug,'Valorar respuesta al diurético de asa registrado y necesidad de ajustar la pauta según la congestión. No aumentar ni reducir automáticamente.','Confirmar adherencia, respuesta diurética, peso, función renal, sodio y potasio; revisar tolerancia y ámbito asistencial antes de elegir dosis o vía.',refDrug(loop.drug),null,{section:'optimize',medicationId:loop.id,label:'Valorar ajuste diurético',showDetail:true});
+  }else if(!loops.length&&!otherDiuretic&&!m.externalReviewValid&&!['intolerance','contraindication','notIndicated','other'].includes(absence)){
+   push('review','Valorar diurético de asa','No consta un diurético de asa en la lista conciliada. Valorar si está indicado para aliviar la congestión; no se calcula dosis de inicio sin una evaluación específica.','Comprobar volemia, sodio, función renal, potasio, PA, contraindicaciones y tratamiento previo; individualizar medicamento, dosis, vía y ámbito.',HF_GUIDE,null,{section:'complete',label:'Valorar descongestión'});
+  }else push('review','Revisar tratamiento diurético','Comprobar pauta, tratamiento previo y motivos de ausencia o combinación antes de plantear un cambio.','No añadir otro diurético automáticamente; evaluar respuesta, seguridad y necesidad de valoración especializada.',HF_GUIDE);
+  push('follow','Reevaluar respuesta a la descongestión','Programar reevaluación clínica y analítica precoz según gravedad y cambios de tratamiento. Volver a valorar la situación clínica antes de la optimización crónica.','Controlar peso, diuresis, síntomas, congestión, PA, función renal, sodio y potasio. No retrasar la valoración si empeora.',HF_GUIDE,null,{section:'follow',monitoring:['Peso y diuresis','Síntomas y congestión','Presión arterial','Función renal','Sodio y potasio']});
+  return result('congested');
+ }
  // The remaining output consists of conditional options, never orders. Each action states checks not automated.
  const member=id=>m.familyStatus.find(x=>x.id===id)?.members||[];
  const absent=id=>m.familyStatus.find(x=>x.id===id)?.status==='absent';
