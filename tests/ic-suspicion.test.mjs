@@ -823,6 +823,7 @@ test('ARM suspendido: no se confunde con ausencia, referencia de reinicio eplere
  c=confirmRenalContext(c,true);
  assert.equal(armRestartReference(c).status,'missing');
  c=confirmArmRestartReview(c,true);assert.match(armRestartReference(c).detail,/25 mg cada 48 h/);
+ c=setTreatmentValue(c,'sbp','117');assert.equal(armRestartReviewCurrent(c),false);c=confirmArmRestartReview(c,true);
  assert.equal(treatmentProposal(c).actions.find(a=>a.presentation.armRestart).kind,'review');
  c=setTreatmentValue(c,'potassium','5');c=confirmTreatmentLabs(c,true);
  assert.equal(armRestartReviewCurrent(c),false);assert.equal(armRestartReference(c).status,'missing');
