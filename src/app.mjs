@@ -149,6 +149,11 @@ app.addEventListener('submit',e=>{
 });
 app.addEventListener('change',e=>{
  const id=e.target.dataset.finding;
+ const armForm=e.target.closest('[data-proposal-form="arm-history"]');
+ if(armForm&&['drug','reason','indication'].includes(e.target.name)){
+  if(e.target.name==='drug'){for(const k of ['product','date','priorK','priorDose'])armForm.elements.namedItem(k).value='';for(const k of ['indication','reason','repeated','resolved'])armForm.elements.namedItem(k).value='unknown';}
+  refreshArmHistoryFields();return;
+ }
  if(e.target.hasAttribute('data-arm-restart-review')){clinicalContext=confirmArmRestartReview(clinicalContext,e.target.checked);render();return;}
  if(e.target.dataset.proposalConfirm){
   const k=e.target.dataset.proposalConfirm;
@@ -471,7 +476,15 @@ function armInterruptionView(){
  const date='<label class="proposal-inline-field"><span>Fecha de suspensión</span><input type="date" name="date" max="'+localClinicalDate()+'" value="'+medEscape(h.date)+'"></label>';
  const fields=proposalSelect('drug','ARM suspendido',h.drug,[['','Seleccionar'],...ARM_INTERRUPTION_DRUGS.map(x=>[x,x])])+ '<label class="proposal-inline-field"><span>Presentación exacta</span><input type="text" name="product" value="'+medEscape(h.product)+'" placeholder="Nombre comercial"></label>'+proposalSelect('indication','Indicación previa',h.indication,MEDICATION_INDICATIONS)+proposalSelect('reason','Motivo de suspensión',h.reason,ARM_INTERRUPTION_REASONS)+date+num('priorK','K al suspender (mmol/L)',h.priorK)+num('priorDose','Dosis diaria anterior (mg)',h.priorDose)+proposalSelect('repeated','K ≥5,5 repetido (finerenona IC)',h.repeated,[['unknown','Sin valorar'],['yes','Sí'],['no','No']])+proposalSelect('resolved','¿Causa resuelta?',h.resolved,[['unknown','Sin valorar'],['yes','Sí'],['no','No']]);
  const review=h.drug?'<label class="sus-check therapy-confirm"><input type="checkbox" data-arm-restart-review '+(armRestartReviewCurrent(clinicalContext)?'checked':'')+'><span>He revisado la indicación, contraindicaciones e interacciones de este posible reinicio con los datos actuales.</span></label><button type="button" class="text-link" data-action="arm-clear-history">Eliminar antecedente registrado</button>':'';
- return '<details class="stage-context med-context" data-panel="arm-interruption"><summary>ARM previamente suspendido'+(h.drug?' · '+medEscape(h.drug):' (opcional)')+'</summary><p class="stage-hint">Solo si hubo una suspensión real. No registra medicación activa. Potasio y dosis anteriores solo si son pertinentes para el motivo y la tabla.</p>'+proposalForm('arm-history','',fields,'Guardar antecedente')+review+'</details>';
+ return '<details class="stage-context med-context" data-panel="arm-interruption"><summary>ARM previamente suspendido'+(h.drug?' · '+medEscape(h.drug):' (opcional)')+'</summary><p class="stage-hint">Solo si hubo una suspensión real. No registra medicación activa. Guardar primero el antecedente y después revisar el posible reinicio.</p>'+proposalForm('arm-history','',fields,'Guardar antecedente')+review+'</details>';
+}
+function refreshArmHistoryFields(){
+ const form=document.querySelector('[data-proposal-form="arm-history"]');if(!form)return;
+ const drug=form.elements.namedItem('drug').value,reason=form.elements.namedItem('reason').value,indication=form.elements.namedItem('indication').value;
+ const potassium=reason==='potassium',fin=drug==='Finerenona'&&indication==='hf40';
+ for(const [key,visible] of [['priorK',potassium&&drug!=='Espironolactona'],['priorDose',potassium&&fin],['repeated',potassium&&fin]]){
+  const field=form.elements.namedItem(key),label=field.closest('label');label.style.display=visible?'':'none';field.disabled=!visible;
+ }
 }
 function treatmentMedicationView(m){
  const requested=m.active.find(x=>x.id===proposalMedicationId)?.id;
@@ -727,7 +740,8 @@ function render(focus=false){
  const state=focus?null:capturePanels(app),x=window.scrollX,y=window.scrollY;
  const active=!focus&&app.contains(document.activeElement)?document.activeElement:null;
  const focusKey=active&&active.matches('button,input,select,summary')?JSON.stringify([active.tagName,[...active.attributes].filter(a=>a.name.startsWith('data-')||['name','value'].includes(a.name)).map(a=>[a.name,a.value]),active.tagName==='SUMMARY'?active.parentElement?.dataset.panel:null]):null;
- app.innerHTML='<a class="skip-link" href="#main-content">Saltar al contenido</a><main id="main-content" tabindex="-1">'+route()+'</main><footer class="footer">CaHReMe · Salud cardiorrenal-hepatometabólica · v'+BUILD+'</footer>';
+ app.innerHTML='<a class="skip-link" href="#main-content">Saltar al contenido</a><main id="main-content" tabindex="-1">'+route()+'</main><footer class="footer">CaHReMe · Salud cardiorrenal-hepatometabólica · v' +BUILD+'</footer>';
+ refreshArmHistoryFields();
  if(focus){document.getElementById('main-content').focus({preventScroll:true});window.scrollTo(0,0);if(proposalMedicationId){const target=app.querySelector('[data-med-row="'+proposalMedicationId+'"] > summary');proposalMedicationId=null;if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}return;}
  restorePanels(app,state);
  if(focusKey){
