@@ -1,5 +1,5 @@
-import {GROUPS,SOURCE,createClinicalContext,updateFinding,evaluateSuspicion,setEvaluationReviewed,isEvaluationReviewed,isGroupReviewed,toggleFinding,diagnosticNext,diagnosticAction,LAB_FIELDS,REPORT_FIELDS,setStudyResult,investigationPlan,interpretSuspicion,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,STAGE_QUESTIONS,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,MEDICATION_FREQUENCIES,MEDICATION_ABSENCE_REASONS,MEDICATION_TOLERANCE,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,treatmentProposal,MEDICATION_INDICATIONS,confirmExternalMedicationReview,setAbsenceReason,setTherapyRisk,medicationProblemOptions,setArniTransitionField,setRenalContext,confirmRenalContext,renalContext,localClinicalDate} from './ic/suspicion.mjs?v=109';
-const BUILD='0.109';
+import {GROUPS,SOURCE,createClinicalContext,updateFinding,evaluateSuspicion,setEvaluationReviewed,isEvaluationReviewed,isGroupReviewed,toggleFinding,diagnosticNext,diagnosticAction,LAB_FIELDS,REPORT_FIELDS,setStudyResult,investigationPlan,interpretSuspicion,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,STAGE_QUESTIONS,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,MEDICATION_FREQUENCIES,MEDICATION_ABSENCE_REASONS,MEDICATION_TOLERANCE,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,treatmentProposal,MEDICATION_INDICATIONS,confirmExternalMedicationReview,setAbsenceReason,setTherapyRisk,medicationProblemOptions,setArniTransitionField,setRenalContext,confirmRenalContext,renalContext,localClinicalDate} from './ic/suspicion.mjs?v=110';
+const BUILD='0.110';
 const app=document.getElementById('app');
 const PATHOLOGIES = [
  ['dm2','Diabetes tipo 2','Incluye insulinización'],['hta','Hipertensión arterial','Confirmación y control'],
@@ -509,9 +509,9 @@ function proposalTransitionView(plan){
 function proposalRenalShared(p,m){
  // Keep the shared panel reachable even if a changed sample invalidates a
  // previous confirmation and the engine temporarily suppresses actions.
- const relevant=m.active.filter(row=>['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Eplerenona','Finerenona'].includes(row.drug));
+ const relevant=m.active.filter(row=>['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Eplerenona','Finerenona','Espironolactona'].includes(row.drug));
  if(!relevant.length||p.status==='urgent')return '';
- const r=p.renal,needsCrcl=relevant.some(row=>['Enalapril','Ramipril','Eplerenona'].includes(row.drug)),needsCr=relevant.some(row=>['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán'].includes(row.drug));
+ const r=p.renal,needsCrcl=relevant.some(row=>['Enalapril','Ramipril','Eplerenona'].includes(row.drug)),needsCr=relevant.some(row=>['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Espironolactona'].includes(row.drug));
  const date=(key,label,value,disabled=false)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="date" max="'+localClinicalDate()+'" data-renal-field="'+key+'" value="'+medEscape(value)+'" '+(disabled?'disabled':'')+'></label>';
  const number=(key,label,value)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="text" inputmode="decimal" autocomplete="off" data-renal-field="'+key+'" value="'+medEscape(value===null?'':String(value).replace('.',','))+'" placeholder="—"></label>';
  const age=k=>r.days[k]===null?'':(' · hace '+r.days[k]+' días');
@@ -557,6 +557,7 @@ function proposalAdjustmentView(meta){
   if(key==='indication')return proposalSelect(key,'Indicación real',row.indication||'unknown',MEDICATION_INDICATIONS);
   if(key==='tolerance')return proposalSelect(key,'Tolerancia',row.tolerance||'unknown',MEDICATION_TOLERANCE);
   if(key==='doseDays')return proposalInput(key,'Días con la pauta actual',row.doseDays||'','','number');
+  if(key==='initialEgfr')return proposalInput(key,'FG al inicio de finerenona',row.initialEgfr||'','mL/min/1,73 m²');
   if(key==='ecg')return proposalSelect(key,'ECG registrado',clinicalContext.results?.ecg?.value||'unknown',REPORT_FIELDS.ecg.options);
   return '';
  }).join('');
@@ -591,7 +592,7 @@ function proposalMedicationCard(row,rows){
  return '<div class="proposal-medication" data-proposal-medication="'+medEscape(row.id)+'"><div class="proposal-medication-head"><div><h3>'+medEscape(name)+'</h3><p class="proposal-current">Actual: '+medEscape(dose||'Pauta pendiente')+'</p></div><span class="proposal-family">'+medEscape(medicationFamilyLabel(row))+'</span></div>'+rows.map(({a,index})=>{
   const show=a.presentation?.showDetail||!['review','maintain'].includes(a.kind);
   const required=a.presentation?.adjustment;
-  const renal=a.presentation?.renalContext,needShared=renal&&(!renal.trend.coreReady||renal.needsCrcl&&!renal.trend.crclReady);
+  const renal=a.presentation?.renalContext,needShared=renal&&(!renal.trend.coreReady||renal.needsCrcl&&!renal.trend.crclReady||renal.needsCreatinine&&!renal.trend.creatinineReady);
   const renalLink=needShared?'<button type="button" class="text-link proposal-required-link" data-action="proposal-open-renal">Completar analítica compartida ›</button>':'';
   const needTrend=renal?.needsTrend&&!renal.trend.comparableFg;
   const summary=needTrend?'Completar evolución renal de esta pauta':show?'Requisitos y fuente':proposalStatus(a);
