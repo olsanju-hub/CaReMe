@@ -1198,6 +1198,61 @@ export function armPotassiumReference({drug,indication,potassium,dose,frequency,
 // CIMA 76182, 1211616012 and 39059. Reference for an ACTIVE regimen.
 // A table-based reference does not certify indication, interaction safety or eligibility.
 // Clinical changes and reintroduction after actual interruption are not executed here.
+export const ARM_INTERRUPTION_DRUGS=['Espironolactona','Eplerenona','Finerenona'];
+export const ARM_INTERRUPTION_REASONS=[['unknown','Sin precisar'],['potassium','Hiperpotasemia'],['renal','Deterioro renal'],['intolerance','Intolerancia'],['contraindication','Contraindicación'],['other','Otro motivo']];
+export function armInterruption(ctx){return ctx.armInterruption||{drug:'',product:'',indication:'unknown',reason:'unknown',date:'',priorK:'',priorDose:'',repeated:'unknown',resolved:'unknown',review:null};}
+function armRestartSnapshot(ctx){
+ const {review,...record}=armInterruption(ctx);
+ return JSON.stringify([record,externalReviewSnapshot(ctx),ctx.findings,ctx.echo,ctx.stageAssessment,ctx.phenotypeAssessment,ctx.nyhaAssessment,ctx.situationAssessment]);
+}
+export function setArmInterruption(ctx,raw){
+ if(!raw||!ARM_INTERRUPTION_DRUGS.includes(raw.drug))return ctx;
+ const text=x=>String(x??'').trim().slice(0,100),number=x=>Number.isFinite(mgNumber(x))?text(x):'';
+ const record={drug:raw.drug,product:text(raw.product),indication:MEDICATION_INDICATIONS.some(x=>x[0]===raw.indication)?raw.indication:'unknown',reason:ARM_INTERRUPTION_REASONS.some(x=>x[0]===raw.reason)?raw.reason:'unknown',date:validSampleDate(raw.date,localClinicalDate())?raw.date:'',priorK:number(raw.priorK),priorDose:number(raw.priorDose),repeated:['yes','no'].includes(raw.repeated)?raw.repeated:'unknown',resolved:['yes','no'].includes(raw.resolved)?raw.resolved:'unknown',review:null};
+ // This is historical information; never insert it into the active list.
+ return {...ctx,armInterruption:record,updatedAt:new Date().toISOString()};
+}
+export function clearArmInterruption(ctx){return {...ctx,armInterruption:null,updatedAt:new Date().toISOString()};}
+export function confirmArmRestartReview(ctx,checked){
+ if(!ctx.armInterruption||typeof checked!=='boolean')return ctx;
+ return {...ctx,armInterruption:{...ctx.armInterruption,review:checked?armRestartSnapshot(ctx):null},updatedAt:new Date().toISOString()};
+}
+export function armRestartReviewCurrent(ctx){return !!ctx.armInterruption&&ctx.armInterruption.review===armRestartSnapshot(ctx);}
+export function armRestartReference(ctx){
+ const h=armInterruption(ctx),drug=h.drug,ref=HF_TITRATION_REFERENCE[drug];
+ if(!ARM_INTERRUPTION_DRUGS.includes(drug))return null;
+ const d=treatmentSafetyData(ctx),r=d.profile,m=medicationSummary(ctx),renal=renalContext(ctx),k=d.values.potassium,fg=d.values.egfr,priorK=mgNumber(h.priorK),priorDose=mgNumber(h.priorDose);
+ const result=(status,label,detail,monitoring='')=>({status,label,detail,monitoring,source:ref.source,drug});
+ if(m.familyStatus.find(x=>x.id==='mra')?.status==='present')return result('blocked','ARM actualmente registrado','No valorar añadir otro ARM. Revisar la medicación activa y el antecedente; no se presupone que el medicamento siga suspendido.');
+ if(!m.reconciled||!d.labsConfirmed||d.missing.length||r.urgent||r.situation!=='compensated'||r.next.kind!=='treatment'||!r.clinicalHF||r.nyha==='IV'||d.pressureDiscordant||d.values.sbp<100||d.values.hr<50||k<3.5||k>=5.5||medicationSafety(ctx).some(a=>a.level==='red'||a.level==='amber'))return result('blocked','Revisar seguridad clínica','No se ofrece referencia de reinicio con el contexto clínico o farmacológico actual. Resolver las comprobaciones pertinentes; la prioridad urgente no depende de este antecedente.');
+ if(normalizeMedication(h.product)!==normalizeMedication(ref.product)||h.reason==='unknown'||!h.date)return result('missing','Completar antecedente','Confirmar presentación, motivo y fecha de suspensión.');
+ if(h.resolved!=='yes')return result('review','Revisar causa de suspensión','Comprobar que la causa se ha resuelto. No reiniciar únicamente por normalización analítica.');
+ if(drug==='Espironolactona')return result('review','Reevaluación individualizada','La ficha Aldactone no proporciona un algoritmo específico de reinicio tras hiperpotasemia. Revisar indicación, causa, potasio, creatinina, función renal y contraindicaciones; no extrapolar la pauta de eplerenona o finerenona.');
+ if(h.reason!=='potassium')return result('review','Reevaluar motivo de suspensión','No aplicar una pauta de reinicio por hiperpotasemia a otra causa. Individualizar la reintroducción con la ficha y evolución clínica.');
+ if(!Number.isFinite(priorK)||priorK<=0)return result('missing','Completar episodio previo','Registrar el potasio que motivó la suspensión.');
+ if(!renal.coreReady||renal.dates.egfr<=h.date||renal.dates.potassium<=h.date)return result('missing','Analítica posterior a suspensión','Confirmar estabilidad y muestras de FG y K posteriores al día de suspensión. Para muestras del mismo día, revisar secuencia clínicamente; este prototipo no determina el orden horario.');
+ if(drug==='Eplerenona'){
+  if(h.indication!=='hf'||r.nyha!=='II'||!Number.isFinite(r.ef)||r.ef>30)return result('review','Comprobar indicación','La ficha de referencia contempla IC crónica NYHA II y FEVI ≤30%. La situación posinfarto necesita valoración diferenciada.');
+  if(priorK<6)return result('review','Revisar episodio previo','La referencia específica de reinicio en ficha corresponde a suspensión por K ≥6 mmol/L.');
+  if(k>=5)return result('blocked','Potasio fuera del criterio de reinicio','Para ese episodio, la ficha exige K actual inferior a 5 mmol/L.');
+  if(!renal.crclReady||renal.crclDate<=h.date)return result('missing','Completar aclaramiento','Registrar CrCl en mL/min posterior al día de suspensión y revisar vigencia.');
+  if(fg<30||renal.crcl<30)return result('blocked','Límite renal de ficha','No ofrecer referencia de reinicio con insuficiencia renal grave.');
+ }else{
+  if(h.indication==='hf40'){
+   if(!Number.isFinite(r.ef)||r.ef<40||!['II','III'].includes(r.nyha))return result('review','Comprobar indicación','Verificar IC sintomática con FEVI ≥40%.');
+   if(priorK<5.5||priorK<6&&priorDose!==10)return result('review','Revisar episodio y dosis previa','Tabla 4: la interrupción entre 5,5 y <6 corresponde a la pauta de 10 mg/día; confirmar dosis y episodio. No extrapolar.');
+   if(h.repeated==='unknown')return result('missing','Comprobar hiperpotasemia repetida','Precisar si hubo mediciones repetidas de K ≥5,5 mmol/L.');
+   if(h.repeated==='yes'&&k>=5||k>=5.5)return result('blocked','Potasio fuera del criterio de reinicio','En IC, K <5,5; si hubo elevaciones repetidas ≥5,5, esperar a K <5.');
+  }else if(h.indication==='ckd-dm2'){
+   if(priorK<=5.5)return result('review','Comprobar episodio previo','Tabla 2: interrupción por K >5,5 mmol/L. Verificar ERC con albuminuria asociada a DM2.');
+   if(k>5)return result('blocked','Potasio fuera del criterio de reinicio','Tabla 2: K ≤5 mmol/L para valorar reinicio.');
+  }else return result('missing','Comprobar indicación','Seleccionar IC con FEVI ≥40% o ERC asociada a DM2; las tablas no son intercambiables.');
+  if(fg<25)return result('review','Revisar función renal','No ofrecer referencia de reinicio automatizada con FG <25. La posibilidad de continuar una pauta con FG ≥15 es distinta; individualizar con especialista.');
+ }
+ if(candidateRiskScreen(ctx,drug).positives.length||ctx.treatmentAssessment?.risks?.pregnancy==='yes'||ctx.treatmentAssessment?.risks?.addison==='yes'||ctx.treatmentAssessment?.risks?.severeLiver==='yes')return result('blocked','Revisar contraindicación o riesgo','Existe un riesgo positivo registrado; revisar su pertinencia antes de reintroducir.');
+ if(!armRestartReviewCurrent(ctx))return result('missing','Revisión clínica y farmacológica','Comprobar indicación, contraindicaciones e interacciones del candidato con la lista actual, incluido CYP3A4, suplementos de potasio y otros ahorradores de potasio. No se presupone compatibilidad ni resolución de la causa.');
+ return drug==='Eplerenona'?result('reference','Referencia de reinicio','25 mg cada 48 h es la pauta de referencia tras suspensión por hiperpotasemia según esta ficha; decisión clínica pendiente. No modifica la lista actual.','K y función renal: control antes del cambio, en la primera semana y al mes; individualizar controles adicionales.'):result('reference','Referencia de reinicio','10 mg cada 24 h es la pauta de referencia de la tabla aplicable tras suspensión por hiperpotasemia; decisión clínica pendiente. No modifica la lista actual.','K y TFGe a las cuatro semanas del reinicio y antes si el riesgo individual lo exige; posteriormente controles periódicos.');
+}
 export function armAdjustmentReference(row,ctx){
  const drug=row?.drug,ref=HF_TITRATION_REFERENCE[drug];
  if(!['Eplerenona','Finerenona','Espironolactona'].includes(drug))return null;
@@ -1519,6 +1574,8 @@ export function treatmentProposal(ctx){
    push('review','Revisar motivo de ausencia: '+group.label,'Consta una decisión o problema previo; no se propone iniciar ni reintroducir automáticamente esta familia.','Precisar fármaco, motivo, evolución y alternativas; confirmar que se ha resuelto la contraindicación o intolerancia.',HF_GUIDE);
   }
  }
+ const restart=armRestartReference(ctx);
+ if(restart&&absent('mra')){deferred.add('mra');push('review','ARM previamente suspendido: '+restart.drug,restart.detail,restart.monitoring||'Revisar indicación, resolución de la causa, función renal e interacciones antes de plantear reinicio.',restart.source,null,{section:'complete',label:restart.label,armRestart:restart});}
  const canStart=id=>absent(id)&&!deferred.has(id);
  const betaCaution=hr<60; // conservative prototype threshold, not an ESC absolute contraindication.
  if(m.externalReviewValid)push('review','Revisión externa de medicación adicional','Se ha registrado una comprobación profesional de la lista actual; el motor no puede certificar esa revisión ni descartar nuevas interacciones.','Verificar por separado cualquier medicamento candidato y repetir la revisión si cambian los datos.',HF_GUIDE);
