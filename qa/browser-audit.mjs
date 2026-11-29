@@ -10,7 +10,7 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.108/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.109/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
@@ -482,6 +482,21 @@ try{
     await nyp.screenshot({path:'qa-results/'+name+'-treatment-classification-return.png',fullPage:true});
     await nyp.locator('.inner-nav [data-action="proposal-return"]').click();await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
     assert.match(await nyp.locator('.treatment-profile').innerText(),/37 %/);
+    await nyp.evaluate(()=>{location.hash='ic/clasificacion/situacion';});
+    await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
+    await nyp.locator('[data-situation-key="congestion"][data-situation-value="yes"]').click();
+    await nyp.locator('[data-situation-key="stable"][data-situation-value="yes"]').click();
+    await nyp.evaluate(()=>{location.hash='ic/tratamiento';});
+    await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+    await nyp.locator('[data-action="generate-proposal"]').click();
+    await nyp.locator('[data-proposal-mode="congested"]').waitFor();
+    assert.match(await nyp.locator('#unified-proposal').innerText(),/Valorar diurético de asa/);
+    assert.equal(await nyp.locator('[data-action="proposal-classification"][data-section="situacion"]').count(),0);
+    assert.equal(await nyp.locator('[data-proposal-kind="start"],[data-proposal-kind="titrate"],[data-proposal-kind="switch"]').count(),0);
+    await nyp.evaluate(()=>{location.hash='ic/clasificacion/situacion';});
+    await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
+    await nyp.locator('[data-situation-key="congestion"][data-situation-value="no"]').click();
+    await nyp.locator('[data-situation-key="stable"][data-situation-value="yes"]').click();
     await nyp.evaluate(()=>{location.hash='ic/clasificacion';});
     await nyp.getByRole('heading',{name:'Clasificación',exact:true}).waitFor();
     await nyp.locator('[data-action="classification-section"][data-section="situacion"]').click();await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
