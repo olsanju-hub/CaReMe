@@ -749,3 +749,23 @@ test('Propuesta: requisitos concretos editables sin relajar bloqueadores',()=>{
  assert.deepEqual(p.actions.find(a=>a.presentation?.medicationId==='extra-1').presentation.adjustment.fields,['product','indication','tolerance','doseDays','ecg']);
  c=setTreatmentValue(c,'potassium','6');p=treatmentProposal(c);assert.equal(p.status,'urgent');assert.equal(p.missingData,null);assert.equal(p.actions.length,0);
 });
+
+test('Congestión estable y datos completos: propuesta de descongestión, no bucle ni intensificación crónica',()=>{
+ let c=proposalFixture(48);c=setSituation(c,'congestion','yes');
+ for(const [k,v] of [['sbp','100'],['dbp','70'],['hr','95'],['egfr','55'],['potassium','5,1']])c=setTreatmentValue(c,k,v);
+ c=confirmTreatmentLabs(c,true);
+ let p=treatmentProposal(c);
+ assert.equal(p.status,'congested',JSON.stringify(p.blockers));
+ assert.equal(p.missingData,null);assert.equal(p.blockers.length,0);
+ assert.ok(p.actions.some(a=>a.title==='Valorar diurético de asa'));assert.ok(p.actions.some(a=>a.kind==='follow'));
+ assert.ok(p.actions.every(a=>['review','follow'].includes(a.kind)));
+ c=addNamedMedication(c,'Furosemida');c=setMedicationQuickDose(c,'extra-1','40');c=setMedicationField(c,'extra-1','frequency','24');c=confirmMedicationReview(c,true);
+ p=treatmentProposal(c);assert.equal(p.status,'congested');assert.ok(p.actions.some(a=>a.presentation.medicationId==='extra-1'));assert.ok(!p.actions.some(a=>a.title==='Valorar diurético de asa'));
+ c=setSituation(c,'perfusion','yes');assert.equal(treatmentProposal(c).status,'urgent');assert.equal(treatmentProposal(c).actions.length,0);
+ c=setSituation(c,'perfusion','no');c=setSituation(c,'congestion','no');c=setSituation(c,'stable','yes');assert.equal(treatmentProposal(c).status,'conditional',JSON.stringify(treatmentProposal(c).blockers));
+});
+test('Congestión valorada con otro dato pendiente no vuelve a solicitar ausencia de congestión',()=>{
+ let c=proposalFixture();c=setSituation(c,'congestion','yes');c=confirmMedicationReview(c,false);
+ let p=treatmentProposal(c);assert.equal(p.status,'review');assert.equal(p.actions.length,0);assert.ok(!p.missingData.classification.some(x=>x.section==='situacion'));
+ c=confirmMedicationReview(c,true);c=setSituation(c,'stable','unknown');p=treatmentProposal(c);assert.equal(p.status,'review');assert.ok(p.missingData.classification.some(x=>x.section==='situacion'));
+});
