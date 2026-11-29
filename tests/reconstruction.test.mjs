@@ -8,7 +8,7 @@ test('Todos los recursos PWA existen',async()=>{const sw=await readFile(new URL(
 
 test('Diagnóstico condensado y sin recomendaciones activas',()=>{for(const title of ['Asistente diagnóstico','Sospecha clínica','Pruebas diagnósticas','BNP / NT-proBNP','Ecocardiografía','Referencias científicas'])assert.ok(app.includes(title),title);assert.ok(app.includes('Sin recomendaciones clínicas activas'));assert.ok(app.includes("if(hash==='ic/diagnostico')return diagnosis()"));});
 
-test('Versión de recursos y caché coherente',async()=>{const html=await readFile(new URL('../index.html',import.meta.url),'utf8');const sw=await readFile(new URL('../service-worker.js',import.meta.url),'utf8');assert.match(html,/app\.mjs\?v=101/);assert.match(html,/styles\.css\?v=101/);assert.match(app,/suspicion\.mjs\?v=101/);assert.match(sw,/v0-101/);assert.doesNotMatch(sw,/ignoreSearch:\s*true/);assert.match(sw,/cache:'no-store'/);});
+test('Versión de recursos y caché coherente',async()=>{const html=await readFile(new URL('../index.html',import.meta.url),'utf8');const sw=await readFile(new URL('../service-worker.js',import.meta.url),'utf8');const version=app.match(/const BUILD='(\d+)\.(\d+)'/);assert.ok(version,'BUILD explícito');const suffix=version[2];for(const asset of ['app.mjs','styles.css'])assert.ok(html.includes(asset+'?v='+suffix),asset+' actualizado');assert.ok(app.includes('suspicion.mjs?v='+suffix));assert.ok(sw.includes('v'+version[1]+'-'+suffix));for(const asset of ['app.mjs','styles.css','suspicion.mjs'])assert.ok(sw.includes(asset+'?v='+suffix),asset+' cacheado');assert.doesNotMatch(sw,/ignoreSearch:\s*true/);assert.match(sw,/cache:'no-store'/);});
 
 test('Sin selectores de estado administrativo de pruebas',()=>{assert.doesNotMatch(app,/data-investigation|setInvestigation|<span>Estado<\/span>/);});
 
@@ -18,11 +18,11 @@ test('Los desplegables tienen identidad estable y conservan su apertura en rende
 
 test('Conclusión integrada de clasificación y navegación desde portada',()=>{assert.match(app,/if\(hash==='ic\/clasificacion\/conclusion'\)return classificationSummaryView\(\)/);assert.match(app,/classificationSummary\(clinicalContext\)/);assert.match(app,/data-action="classification-summary"/);});
 
-test('Tratamiento tiene portada contextual y consulta directa independiente',()=>{assert.match(app,/if\(hash==='ic\/tratamiento'\)return treatmentHome\(\)/);assert.match(app,/function treatmentHome\(\)/);assert.match(app,/Consulta directa/);assert.match(app,/Sin recomendaciones terapéuticas activas/);});
+test('Tratamiento abre directamente la pantalla única y conserva rutas antiguas',()=>{assert.match(app,/if\(hash==='ic\/tratamiento'\)return treatmentHome\(\)/);assert.match(app,/function treatmentHome\(\)\{return unifiedTreatment\(\);\}/);assert.match(app,/function treatmentDetail\(id\)\{return treatmentHome\(\);\}/);assert.doesNotMatch(app,/function therapyStepHeader/);});
 
-test('Asistente terapéutico: primer paso y continuación a medicación sin prescripción',()=>{assert.match(app,/function therapyStepOne\(\)/);assert.match(app,/if\(id==='asistente'\)return therapyStepOne\(\)/);assert.match(app,/data-therapy-confirm/);assert.match(app,/Sin recomendaciones farmacológicas activas/);});
+test('Tratamiento: constantes editables y confirmación compartida sin pasos',()=>{assert.match(app,/function treatmentVitalsView\(d\)/);assert.match(app,/data-therapy-confirm/);assert.match(app,/data-panel="treatment-vitals"/);assert.match(app,/function refreshUnifiedTreatment\(\)/);});
 
-test('Asistente terapéutico: conciliación de medicación y tercera pantalla reservada',()=>{assert.match(app,/function therapyStepTwo\(\)/);assert.match(app,/function therapyStepThree\(\)/);assert.match(app,/data-med-field/);assert.match(app,/data-med-confirm/);assert.match(app,/Propuesta de tratamiento/);});
+test('Tratamiento: conciliación y propuesta en la misma pantalla',()=>{assert.match(app,/function treatmentMedicationView\(m\)/);assert.match(app,/function unifiedTreatment\(\)/);assert.match(app,/data-med-field/);assert.match(app,/data-med-confirm/);assert.match(app,/Propuesta terapéutica/);});
 
 test('Medicación inline: acordeón, selección rápida y avance de fila',()=>{assert.match(app,/function advanceMedication\(/);assert.match(app,/med-accordion/);assert.match(app,/setMedicationQuickDose/);assert.doesNotMatch(app,/function medOptions\(/);});
 
@@ -30,4 +30,4 @@ test('Lista de medicación agrupada por familias educativas',()=>{assert.match(a
 
 test('Registro de medicación con frecuencias específicas y alertas acotadas',()=>{assert.match(app,/medicationFrequencyOptions\(m\)/);assert.match(app,/function medicationSafetyView\(/);assert.match(app,/id="med-safety"/);});
 
-test('Propuesta educativa usa motor puro con bloqueos y justificación',()=>{assert.match(app,/function therapyStepThree\(/);assert.match(app,/treatmentProposal\(clinicalContext\)/);assert.match(app,/Requisitos y fuente/);assert.match(app,/Revisión necesaria antes de proponer cambios/);});
+test('Propuesta educativa usa motor puro con bloqueos y justificación',()=>{assert.match(app,/function unifiedTreatment\(/);assert.match(app,/treatmentProposal\(clinicalContext\)/);assert.match(app,/Requisitos y fuente/);assert.match(app,/Revisión necesaria antes de proponer cambios/);});

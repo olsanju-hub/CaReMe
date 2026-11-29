@@ -1,5 +1,5 @@
-import {GROUPS,SOURCE,createClinicalContext,updateFinding,evaluateSuspicion,setEvaluationReviewed,isEvaluationReviewed,isGroupReviewed,toggleFinding,diagnosticNext,diagnosticAction,LAB_FIELDS,REPORT_FIELDS,setStudyResult,investigationPlan,interpretSuspicion,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,STAGE_QUESTIONS,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,MEDICATION_FREQUENCIES,MEDICATION_ABSENCE_REASONS,MEDICATION_TOLERANCE,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,treatmentProposal} from './ic/suspicion.mjs?v=101';
-const BUILD='0.101';
+import {GROUPS,SOURCE,createClinicalContext,updateFinding,evaluateSuspicion,setEvaluationReviewed,isEvaluationReviewed,isGroupReviewed,toggleFinding,diagnosticNext,diagnosticAction,LAB_FIELDS,REPORT_FIELDS,setStudyResult,investigationPlan,interpretSuspicion,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,STAGE_QUESTIONS,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,MEDICATION_FREQUENCIES,MEDICATION_ABSENCE_REASONS,MEDICATION_TOLERANCE,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,treatmentProposal,MEDICATION_INDICATIONS,confirmExternalMedicationReview,setAbsenceReason,setTherapyRisk,medicationProblemOptions,setArniTransitionField,setRenalContext,confirmRenalContext,renalContext,localClinicalDate} from './ic/suspicion.mjs?v=107';
+const BUILD='0.107';
 const app=document.getElementById('app');
 const PATHOLOGIES = [
  ['dm2','Diabetes tipo 2','Incluye insulinización'],['hta','Hipertensión arterial','Confirmación y control'],
@@ -59,6 +59,11 @@ const all=[...special,...sections,...utilities];
 function svg(path){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';}
 function card(item,extra=''){const [id,label,description,path,color]=item;return '<button type="button" class="module-card ic-card '+extra+'" data-action="ic-section" data-section="'+id+'" style="--icon:'+color+'"><span class="pearl-icon">'+svg(path)+'</span><span class="module-content"><strong>'+label+'</strong>'+(description?'<small>'+description+'</small>':'')+'</span></button>';}
 function back(label,action){
+ // Returning from a treatment requirement belongs to the existing header,
+ // never beside the page in its flex container.
+ if(proposalReturn&&/^#ic\/clasificacion(?:\/|$)/.test(location.hash)){
+  label='Tratamiento';action='proposal-return';
+ }
  const brand='<button type="button" class="app-home-link" data-action="home" aria-label="CaHReMe · Volver al inicio">CaHReMe</button>';
  const previous=action==='home'?'':'<button type="button" class="ic-back text-link" data-action="'+action+'"><span aria-hidden="true">‹</span> '+label+'</button>';
  return '<nav class="inner-nav" aria-label="Navegación de la aplicación">'+brand+previous+'</nav>';
@@ -75,6 +80,8 @@ const diagnosticItems=[
 function diagnosticCard(item,extra=''){return card(item,extra).replace('data-action="ic-section"','data-action="diagnostic-section"');}
 function diagnosis(){return '<div class="page home pearl-home ic-page diagnosis-page">'+back('Insuficiencia cardiaca','ic')+'<h1>Diagnóstico</h1><p class="ic-subtitle">Sospecha y confirmación de IC</p><div class="diagnosis-primary">'+diagnosticCard(diagnosticItems[0],'ic-hero')+'</div><div class="module-grid ic-grid diagnosis-grid">'+diagnosticItems.slice(1).map(x=>diagnosticCard(x)).join('')+'</div><div class="diagnosis-links"><button class="text-link" type="button" data-action="diagnostic-evidence">Referencias científicas</button><button class="text-link diagnostic-urgent-link" type="button" data-action="ic-section" data-section="descompensada">IC descompensada</button></div><p class="diagnosis-status">En desarrollo · Sin recomendaciones clínicas activas</p></div>';}
 let clinicalContext=createClinicalContext();
+let proposalMedicationId=null;
+let proposalReturn=false;
 function suspicionResult(){
  const r=interpretSuspicion(clinicalContext), step=r.next,safety=r.safety;
  const reasoning=r.reasoning.length?'<div class="sus-interpretation"><strong>Justificación clínica</strong>'+r.reasoning.map(g=>'<p><strong>'+g.label+':</strong> '+g.findings.join(' · ')+'</p>').join('')+'</div>':'';
@@ -106,18 +113,73 @@ function refreshSuspicion(){
 app.addEventListener('input',e=>{
  const field=e.target;if(field.matches('input[data-med-field]')){
   clinicalContext=setMedicationField(clinicalContext,field.dataset.medId,field.dataset.medField,field.value);
-  refreshMedication();
+  refreshMedication();refreshUnifiedTreatment();
  }
+ if(field.matches('input[data-therapy-input]')){
+  const key=field.dataset.therapyInput,before=clinicalContext,next=setTreatmentValue(before,key,field.value),invalid=next===before;
+  clinicalContext=invalid?setTreatmentValue(before,key,''):next;
+  field.setAttribute('aria-invalid',String(invalid));const err=field.closest('label').querySelector('.therapy-error');if(err)err.textContent=invalid?'Valor inválido':'';
+  refreshTherapySafety();refreshUnifiedTreatment();
+ }
+});
+app.addEventListener('submit',e=>{
+ const form=e.target.closest('form[data-proposal-form]');if(!form)return;e.preventDefault();
+ const kind=form.dataset.proposalForm,id=form.dataset.proposalRow,values=[...new FormData(form)],before=clinicalContext;
+ let next=before;const error=form.querySelector('.proposal-form-error');
+ for(const [key,value] of values){
+  if(kind==='profile'){
+   if(!String(value).trim())continue;
+   const candidate=setTreatmentValue(next,key,value);if(candidate===next){error.textContent='Revisa el valor introducido.';return;}next=candidate;
+  }else if(kind==='medication'){
+   next=setMedicationField(next,id,key,String(value));
+  }else if(kind==='adjustment'){
+   if(key==='ecg')next=setStudyResult(next,'ecg',String(value));
+   else next=setMedicationField(next,id,key,String(value));
+  }
+ }
+ if(kind==='adjustment'){
+  // Context-only edits preserve the actual-list attestation; external review is
+  // still invalidated by the motor when appropriate.
+  next=confirmMedicationReview(next,medicationSummary(before).reviewed);
+ }
+ clinicalContext=next;render();
 });
 app.addEventListener('change',e=>{
  const id=e.target.dataset.finding;
- if(e.target.hasAttribute('data-med-confirm')){clinicalContext=confirmMedicationReview(clinicalContext,e.target.checked);refreshMedication();return;}
- if(e.target.dataset.therapyInput){
-  const before=clinicalContext;clinicalContext=setTreatmentValue(clinicalContext,e.target.dataset.therapyInput,e.target.value);
-  const invalid=before===clinicalContext;e.target.setAttribute('aria-invalid',String(invalid));const err=e.target.closest('label').querySelector('.therapy-error');if(err)err.textContent=invalid?'Valor inválido':'';
-  if(invalid){clinicalContext=confirmTreatmentLabs(clinicalContext,false);}refreshTherapySafety();if(invalid&&['egfr','potassium'].includes(e.target.dataset.therapyInput))document.querySelector('[data-therapy-confirm]').disabled=true;return;
+ if(e.target.dataset.proposalConfirm){
+  const k=e.target.dataset.proposalConfirm;
+  clinicalContext=k==='labs'?confirmTreatmentLabs(clinicalContext,e.target.checked):k==='medication'?confirmMedicationReview(clinicalContext,e.target.checked):confirmExternalMedicationReview(clinicalContext,e.target.checked);
+  render();return;
  }
- if(e.target.hasAttribute('data-therapy-confirm')){clinicalContext=confirmTreatmentLabs(clinicalContext,e.target.checked);refreshTherapySafety();return;}
+ if(e.target.dataset.renalField){
+  clinicalContext=setRenalContext(clinicalContext,e.target.dataset.renalField,e.target.value);render();return;
+ }
+ if(e.target.hasAttribute('data-renal-confirm')){
+  clinicalContext=confirmRenalContext(clinicalContext,e.target.checked);render();return;
+ }
+ if(e.target.dataset.trendKey){
+  const key=e.target.dataset.trendKey,row=e.target.dataset.trendId,raw=e.target.value;
+  const before=clinicalContext;let next=setMedicationField(before,row,key,raw);
+  if(next===before&&raw)next=setMedicationField(before,row,key,'');
+  // Baseline context is not a medication change: keep reconciliation of the
+  // actual regimen, while invalidating external review per the engine.
+  clinicalContext=confirmMedicationReview(next,medicationSummary(before).reviewed);
+  render();return;
+ }
+ if(e.target.dataset.transitionField){
+  const field=e.target,value=field.value,iso=transitionIsoValue(value),key=field.dataset.transitionField,rowId=field.dataset.transitionId;
+  clinicalContext=setArniTransitionField(clinicalContext,rowId,key,iso);
+  render();
+  if(value&&!iso){
+   const current=app.querySelector('[data-transition-id="'+rowId+'"][data-transition-field="'+key+'"]');
+   if(current){current.setAttribute('aria-invalid','true');const error=document.createElement('small');error.className='transition-error';error.setAttribute('role','alert');error.textContent='Hora local no válida o ambigua; comprueba fecha, hora y zona horaria.';current.parentElement.append(error);}
+  }
+  return;
+ }
+ if(e.target.hasAttribute('data-med-external')){clinicalContext=confirmExternalMedicationReview(clinicalContext,e.target.checked);refreshMedication();refreshUnifiedTreatment();return;}
+ if(e.target.hasAttribute('data-med-confirm')){clinicalContext=confirmMedicationReview(clinicalContext,e.target.checked);refreshMedication();refreshUnifiedTreatment();const m=medicationSummary(clinicalContext);const panel=document.querySelector('[data-panel="treatment-medication"]');if(panel&&m.reconciled&&(!m.otherRows.length||m.externalReviewValid))panel.open=false;return;}
+ if(e.target.dataset.therapyInput){refreshTherapySafety();refreshUnifiedTreatment();return;}
+ if(e.target.hasAttribute('data-therapy-confirm')){clinicalContext=confirmTreatmentLabs(clinicalContext,e.target.checked);refreshTherapySafety();refreshUnifiedTreatment();const d=treatmentSafetyData(clinicalContext),panel=document.querySelector('[data-panel="treatment-vitals"]');if(panel&&!d.missing.length&&d.labsConfirmed&&!d.pressureDiscordant)panel.open=false;return;}
  if(e.target.dataset.nyha){
   clinicalContext=setNyha(clinicalContext,e.target.dataset.nyha);render();const selected=document.querySelector('[data-nyha="'+e.target.dataset.nyha+'"]');if(selected)selected.focus({preventScroll:true});return;
  }
@@ -202,10 +264,10 @@ function echoResult(){
 function echoView(){
  const e=clinicalContext.echo||{},r=interpretEcho(clinicalContext);
  const numeric=([id,label,unit])=>'<label class="np-field echo-field"><span>'+label+'</span><span class="np-entry"><input type="text" inputmode="decimal" autocomplete="off" data-echo-input="'+id+'" aria-label="'+label+'" value="'+(e[id]??'')+'" placeholder="—"><small>'+unit+'</small></span><small class="np-error" role="status"></small></label>';
- const choice=(id,label)=>'<div class="np-factor echo-factor"><span>'+label+'</span><div class="np-segment" role="group" aria-label="'+label+'">'+[['yes','Sí'],['no','No'],['unknown','?']].map(([v,t])=>'<button type="button" data-action="echo-select" data-echo-key="'+id+'" data-echo-value="'+v+'" aria-pressed="'+((e[id]||'unknown')===v)+'">'+t+'</button>').join('')+'</div></div>';
+ const choice=(id,label,options=[['yes','Sí'],['no','No'],['unknown','?']])=>'<div class="np-factor echo-factor"><span>'+label+'</span><div class="np-segment" role="group" aria-label="'+label+'">'+options.map(([v,t])=>'<button type="button" data-action="echo-select" data-echo-key="'+id+'" data-echo-value="'+v+'" aria-pressed="'+((e[id]||'unknown')===v)+'">'+t+'</button>').join('')+'</div></div>';
  const hasEcho=Object.entries(e).some(([k,v])=>v==='yes'||v==='no'||Number.isFinite(v));
  const safety=r.urgent?'<div class="echo-safety urgent" role="alert"><strong>Priorizar valoración urgente</strong><p>'+(['critical','urgent'].includes(r.safety.level)?r.safety.text:'Contexto agudo: no retrasar la atención por clasificación.')+'</p><button class="text-link" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button></div>':'';
- return '<div class="page pearl-home ic-page np-page echo-page echo-form">'+back('Diagnóstico','diagnosis')+'<h1>Ecocardiografía</h1>'+safety+'<section class="pearl-card np-inputs"><div class="echo-primary">'+numeric(ECHO_NUMERIC[0])+'</div><details class="np-modifiers echo-optional" data-panel="echo-history"><summary>FEVI previa y evolución</summary>'+numeric(ECHO_NUMERIC[1])+choice('priorReduced','Antecedente de FEVI &lt;50%')+'</details><details class="np-modifiers echo-optional" data-panel="echo-findings"><summary>Hallazgos ecocardiográficos'+(r.positive.length?' · '+r.positive.length+' positivos':'')+'</summary>'+ECHO_FINDINGS.map(([id,label])=>choice(id,label)).join('')+'<p class="sus-hint">? = no evaluado o no descrito.</p></details><details class="np-modifiers echo-optional" data-panel="echo-parameters"><summary>Parámetros adicionales</summary><div class="echo-advanced">'+ECHO_NUMERIC.slice(2).map(numeric).join('')+'</div><p class="sus-hint">Registro opcional; sin interpretación automática en esta versión.</p></details><p class="echo-optional-note">Introduce solo los datos disponibles.</p></section><button class="sus-result-button" data-action="interpret-echo" type="button">Integrar diagnóstico</button><button class="text-link echo-skip" type="button" data-action="interpret-echo">'+(hasEcho?'Ver conclusión':'Continuar sin resultados')+' ›</button><p class="echo-disclaimer">Prototipo educativo · No validado para uso asistencial</p></div>';
+ return '<div class="page pearl-home ic-page np-page echo-page echo-form">'+back('Diagnóstico','diagnosis')+'<h1>Ecocardiografía</h1>'+safety+'<section class="pearl-card np-inputs"><div class="echo-primary">'+numeric(ECHO_NUMERIC[0])+'</div><details class="np-modifiers echo-optional" data-panel="echo-history"><summary>FEVI previa y evolución</summary>'+numeric(ECHO_NUMERIC[1])+choice('priorReduced','Antecedente de FEVI &lt;50%')+'</details><details class="np-modifiers echo-optional" data-panel="echo-findings"><summary>Hallazgos ecocardiográficos'+(r.positive.length?' · '+r.positive.length+' positivos':'')+'</summary>'+ECHO_FINDINGS.map(([id,label])=>choice(id,label)).join('')+'<p class="sus-hint">? = no evaluado o no descrito.</p></details><details class="np-modifiers echo-optional" data-panel="echo-parameters"><summary>Parámetros adicionales</summary>'+choice('sex','Sexo de referencia del informe',[['female','Mujer'],['male','Varón'],['unknown','?']])+choice('rhythm','Ritmo durante el estudio',[['sinus','Sinusal'],['af','FA'],['unknown','?']])+'<div class="echo-advanced">'+ECHO_NUMERIC.slice(2).map(numeric).join('')+'</div><p class="sus-hint">Registro opcional; criterios de apoyo de la tabla 10 ESC 2026. No establecen el diagnóstico.</p></details><p class="echo-optional-note">Introduce solo los datos disponibles.</p></section><button class="sus-result-button" data-action="interpret-echo" type="button">Integrar diagnóstico</button><button class="text-link echo-skip" type="button" data-action="interpret-echo">'+(hasEcho?'Ver conclusión':'Continuar sin resultados')+' ›</button><p class="echo-disclaimer">Prototipo educativo · No validado para uso asistencial</p></div>';
 
 }
 function guidedEntry(title){
@@ -242,7 +304,7 @@ function stageView(){
 }
 function stageResult(){
  const r=interpretStage(clinicalContext);
- return '<div class="page pearl-home ic-page class-page stage-page">'+back('Estadio evolutivo','stage-edit')+'<h1>Conclusión</h1><section class="pearl-card stage-card stage-result" aria-live="polite"><h2>'+r.title+'</h2><p>'+r.text+'</p>'+(r.contradictions.length?'<ul>'+r.contradictions.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'<details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary><ul>'+r.reason.map(x=>'<li>'+x+'</li>').join('')+'</ul><a href="https://doi.org/10.1093/eurheartj/ehag500" target="_blank" rel="noopener noreferrer">Definición universal 2026 · tabla 1</a><p><a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · sección 3.3</a></p></details></section>'+stageSafety(r)+'<button class="sus-result-button'+(r.urgent?' urgent-next':'')+'" type="button" '+(r.urgent?'data-action="ic-section" data-section="descompensada"':'data-action="classification"')+'>'+(r.urgent?'IC descompensada (en desarrollo)':'Volver a clasificación')+' ›</button><p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
+ return '<div class="page pearl-home ic-page class-page stage-page">'+back('Estadio evolutivo','stage-edit')+'<h1>Conclusión</h1><section class="pearl-card stage-card stage-result" aria-live="polite"><h2>'+r.title+'</h2><p>'+r.text+'</p>'+(r.contradictions.length?'<ul>'+r.contradictions.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'<details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary><ul>'+r.reason.map(x=>'<li>'+x+'</li>').join('')+'</ul><a href="https://doi.org/10.1093/eurheartj/ehag500" target="_blank" rel="noopener noreferrer">Definición universal 2026 · tabla 1</a><p><a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · sección 3.3</a></p></details></section>'+stageSafety(r)+'<button class="sus-result-button'+(r.urgent?' urgent-next':'')+'" type="button" '+(r.urgent?'data-action="ic-section" data-section="descompensada"':proposalReturn?'data-action="proposal-return"':'data-action="classification"')+'>'+(r.urgent?'IC descompensada (en desarrollo)':proposalReturn?'Volver a Tratamiento':'Volver a clasificación')+' ›</button><p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
 }
 function phenotypeView(){
  const r=interpretPhenotype(clinicalContext),e=clinicalContext.echo||{},a=clinicalContext.phenotypeAssessment||{};
@@ -254,7 +316,7 @@ function phenotypeView(){
 }
 function phenotypeResult(){
  const r=interpretPhenotype(clinicalContext);
- return '<div class="page pearl-home ic-page class-page stage-page phenotype-page">'+back('Fenotipo','phenotype-edit')+'<h1>Conclusión</h1><section class="pearl-card stage-card stage-result">'+(r.ef!==null?'<div class="echo-metric"><small>FEVI actual</small><strong>'+r.ef+' %</strong></div>':'')+'<h2>'+r.title+'</h2><p>'+r.text+'</p>'+(r.delta!==null||r.priorReduced?'<div class="phenotype-context"><small>Trayectoria</small><strong>'+r.trajectory+'</strong>'+(r.delta!==null?'<p>'+r.prior+' % → '+r.ef+' % · '+(r.delta>0?'+':'')+r.delta+' puntos</p>':'')+'</div>':'')+'<details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary>'+(r.notes.length?'<ul>'+r.notes.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'<a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · sección 5.2</a><p><a href="https://doi.org/10.1093/eurheartj/ehag500" target="_blank" rel="noopener noreferrer">Definición universal 2026</a></p></details></section>'+stageSafety(r)+'<button class="sus-result-button'+(r.urgent?' urgent-next':'')+'" type="button" '+(r.urgent?'data-action="ic-section" data-section="descompensada"':'data-action="classification"')+'>'+(r.urgent?'IC descompensada (en desarrollo)':'Volver a clasificación')+' ›</button><p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
+ return '<div class="page pearl-home ic-page class-page stage-page phenotype-page">'+back('Fenotipo','phenotype-edit')+'<h1>Conclusión</h1><section class="pearl-card stage-card stage-result">'+(r.ef!==null?'<div class="echo-metric"><small>FEVI actual</small><strong>'+r.ef+' %</strong></div>':'')+'<h2>'+r.title+'</h2><p>'+r.text+'</p>'+(r.delta!==null||r.priorReduced?'<div class="phenotype-context"><small>Trayectoria</small><strong>'+r.trajectory+'</strong>'+(r.delta!==null?'<p>'+r.prior+' % → '+r.ef+' % · '+(r.delta>0?'+':'')+r.delta+' puntos</p>':'')+'</div>':'')+'<details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary>'+(r.notes.length?'<ul>'+r.notes.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'<a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · sección 5.2</a><p><a href="https://doi.org/10.1093/eurheartj/ehag500" target="_blank" rel="noopener noreferrer">Definición universal 2026</a></p></details></section>'+stageSafety(r)+'<button class="sus-result-button'+(r.urgent?' urgent-next':'')+'" type="button" '+(r.urgent?'data-action="ic-section" data-section="descompensada"':proposalReturn?'data-action="proposal-return"':'data-action="classification"')+'>'+(r.urgent?'IC descompensada (en desarrollo)':proposalReturn?'Volver a Tratamiento':'Volver a clasificación')+' ›</button><p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
 }
 function nyhaView(){
  const r=interpretNyha(clinicalContext);
@@ -263,7 +325,7 @@ function nyhaView(){
  const warning=r.warning?'<div class="echo-safety pending"><p>'+r.warning+'</p><button class="text-link" type="button" data-action="ic-section" data-section="descompensada">Valorar IC descompensada ›</button></div>':'';
  const reference='<details class="stage-context nyha-reference" data-panel="nyha-reference"><summary>Evidencia científica</summary><p><a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · tabla 8</a></p><p><a href="https://www.heart.org/en/health-topics/heart-failure/what-is-heart-failure/classes-of-heart-failure/" target="_blank" rel="noopener noreferrer">AHA · Clase funcional NYHA</a></p></details>';
  const body=r.eligible?'<section class="pearl-card nyha-card"><fieldset class="nyha-fieldset"><legend>¿Con qué grado de actividad aparecen síntomas atribuibles a la IC?</legend>'+options+'</fieldset>'+result+'</section>':'<section class="pearl-card stage-card"><h2 class="nyha-ineligible">'+r.title+'</h2><p>'+r.text+'</p><button class="text-link" type="button" data-action="stage-edit">Revisar estadio evolutivo ›</button></section>';
- const next=r.urgent?'<button class="sus-result-button urgent-next" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button>':'<button class="sus-result-button" type="button" data-action="classification">Volver a clasificación ›</button>';
+ const next=r.urgent?'<button class="sus-result-button urgent-next" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button>':'<button class="sus-result-button" type="button" data-action="'+(proposalReturn?'proposal-return':'classification')+'">'+(proposalReturn?'Volver a Tratamiento':'Volver a clasificación')+' ›</button>';
  return '<div class="page pearl-home ic-page class-page stage-page nyha-page">'+back('Clasificación','classification')+'<h1>Clase funcional</h1>'+stageSafety(r)+body+warning+next+reference+'<p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
 }
 function situationSafety(r){
@@ -279,7 +341,7 @@ function situationView(){
 }
 function situationResult(){
  const r=interpretSituation(clinicalContext);
- return '<div class="page pearl-home ic-page class-page stage-page situation-page">'+back('Situación clínica','situation-edit')+'<h1>Conclusión</h1><section class="pearl-card stage-card stage-result"><h2>'+r.title+'</h2><p>'+r.text+'</p>'+(r.contradictions.length?'<p class="np-alert">'+r.contradictions.join(' ')+'</p>':'')+'<details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary><ul>'+r.reason.map(x=>'<li>'+x+'</li>').join('')+'</ul><p>Regla educativa local, no escala validada.</p><a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · IC descompensada</a></details></section>'+situationSafety(r)+'<button class="sus-result-button'+(r.urgent?' urgent-next':'')+'" type="button" '+(r.urgent?'data-action="ic-section" data-section="descompensada"':'data-action="classification"')+'>'+(r.urgent?'IC descompensada (en desarrollo)':'Volver a clasificación')+' ›</button><p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
+ return '<div class="page pearl-home ic-page class-page stage-page situation-page">'+back('Situación clínica','situation-edit')+'<h1>Conclusión</h1><section class="pearl-card stage-card stage-result"><h2>'+r.title+'</h2><p>'+r.text+'</p>'+(r.contradictions.length?'<p class="np-alert">'+r.contradictions.join(' ')+'</p>':'')+'<details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary><ul>'+r.reason.map(x=>'<li>'+x+'</li>').join('')+'</ul><p>Regla educativa local, no escala validada.</p><a href="'+SOURCE.url+'" target="_blank" rel="noopener noreferrer">ESC 2026 · IC descompensada</a></details></section>'+situationSafety(r)+'<button class="sus-result-button'+(r.urgent?' urgent-next':'')+'" type="button" '+(r.urgent?'data-action="ic-section" data-section="descompensada"':proposalReturn?'data-action="proposal-return"':'data-action="classification"')+'>'+(r.urgent?'IC descompensada (en desarrollo)':proposalReturn?'Volver a Tratamiento':'Volver a clasificación')+' ›</button><p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
 }
 function evolutionView(){
  const r=interpretPhenotype(clinicalContext),sit=interpretSituation(clinicalContext);
@@ -291,7 +353,7 @@ function evolutionView(){
  const chart=r.delta===null?'':'<svg class="evolution-chart" viewBox="0 0 300 135" role="img" aria-label="FEVI previa '+fmt(r.prior)+'; FEVI actual '+fmt(r.ef)+'"><g class="evolution-axis">'+grid+'<text x="78" y="130" text-anchor="middle">Previa</text><text x="242" y="130" text-anchor="middle">Actual</text></g><path d="M78 '+y(r.prior)+' L242 '+y(r.ef)+'" fill="none" stroke="#176c86" stroke-width="2.5" stroke-linecap="round"/><circle cx="78" cy="'+y(r.prior)+'" r="4" fill="#176c86"/><circle cx="242" cy="'+y(r.ef)+'" r="4" fill="#176c86"/></svg>';
  const title=r.conflict?'Datos discordantes':r.delta===null?'Evolución pendiente':r.trajectory;
  const explanation=r.conflict?'Revisar antecedentes y mediciones antes de interpretar el fenotipo o la trayectoria.':r.delta===null?'Se necesitan ambas mediciones para cuantificar el cambio.':r.improved?'La mejoría de FEVI no equivale a curación de la IC ni justifica retirar el tratamiento por sí sola.':r.trajectoryPattern?'El cambio cuantitativo es compatible con mejoría. Falta confirmar el contexto clínico de IC previa con FEVI reducida.':'La diferencia entre mediciones no demuestra por sí sola un cambio clínico significativo. Considerar la variabilidad ecocardiográfica y el contexto clínico.';
- const next=sit.urgent?'<button class="sus-result-button urgent-next" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button>':'<button class="sus-result-button" type="button" data-action="classification">Volver a clasificación ›</button>';
+ const next=sit.urgent?'<button class="sus-result-button urgent-next" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button>':'<button class="sus-result-button" type="button" data-action="'+(proposalReturn?'proposal-return':'classification')+'">'+(proposalReturn?'Volver a Tratamiento':'Volver a clasificación')+' ›</button>';
  return '<div class="page pearl-home ic-page class-page stage-page evolution-page">'+back('Clasificación','classification')+'<h1>Evolución de la FEVI</h1>'+situationSafety(sit)+'<section class="pearl-card stage-card evolution-card">'+metrics+chart+'<div class="evolution-delta"><small>Variación absoluta</small><strong>'+delta+'</strong></div><div class="evolution-interpretation"><h2>'+title+'</h2><p>'+explanation+'</p></div><div class="phenotype-links"><button class="text-link" type="button" data-action="edit-echo">Revisar ecocardiografía</button><button class="text-link" type="button" data-action="phenotype-edit">Revisar fenotipo</button></div><details class="stage-context" data-panel="clinical-justification"><summary>Justificación clínica</summary><p>Comparación de dos mediciones registradas; sin fechas ni tendencia temporal continua.</p>'+(r.notes.length?'<ul>'+r.notes.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'<p>Interpretación compartida con Fenotipo.</p></details></section>'+next+'<p class="class-status">Prototipo educativo · No validado para uso asistencial</p></div>';
 }
 function classificationSummaryView(){
@@ -317,22 +379,7 @@ const treatmentItems=[
  ['seguridad','Seguridad farmacológica','',homeIcons['cv-risk'],'#087047']
 ];
 function treatmentCard(item,extra=''){return card(item,extra).replace('data-action="ic-section"','data-action="treatment-section"');}
-function treatmentHome(){
- const r=classificationSummary(clinicalContext);
- const fmt=v=>String(v).replace('.',',')+' %';
- const stage=r.stage===null?'Estadio pendiente':'Estadio '+r.stageLabel;
- const phenotype=r.contradictions.length?'Datos discordantes':r.improved?'IC con FEVI mejorada':r.clinicalHF?r.phenotypeLabel:r.preclinical?'Sin IC clínica establecida':r.ef!==null?'FEVI registrada; IC no establecida':'Perfil clínico pendiente';
- const nyha=r.nyha?'NYHA '+r.nyha:r.clinicalHF?'NYHA pendiente':'';
- const situation=r.situation==='compensated'?'Compensada':r.situation==='congested'?'Congestión':r.urgent?'Valoración urgente':r.clinicalHF?'Situación pendiente':'';
- const meta=[stage,nyha,situation].filter(Boolean).join(' · ');
- const profile='<section class="pearl-card treatment-profile"><div><small>Perfil clínico recuperado</small><h2>'+phenotype+(r.ef===null?'':' · '+fmt(r.ef))+'</h2><p>'+meta+'</p></div><button type="button" class="text-link" data-action="classification-summary">Revisar ›</button></section>';
- const safety=r.urgent?'<div class="echo-safety urgent" role="alert"><strong>'+r.safety.title+'</strong><p>'+r.safety.text+'</p><button class="text-link" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button></div>':r.contradictions.length?'<div class="echo-safety pending"><strong>Revisar datos discordantes</strong><p>Completar la clasificación antes de orientar un tratamiento individual.</p></div>':'';
- // Clinical profile is informative, not permission to prescribe. Direct reference always remains accessible.
- return '<div class="page home pearl-home ic-page treatment-page">'+back('Insuficiencia cardiaca','ic')+'<h1>Tratamiento</h1>'+safety+profile+'<div class="treatment-primary">'+treatmentCard(treatmentPrimary,'ic-hero')+'</div><h2 class="treatment-direct-title">Consulta directa</h2><div class="module-grid ic-grid treatment-grid">'+treatmentItems.map(x=>treatmentCard(x)).join('')+'</div><div class="treatment-foot"><button type="button" class="text-link" data-action="treatment-evidence">Evidencia científica</button><p class="class-status">En desarrollo · Sin recomendaciones terapéuticas activas</p></div></div>';
-}
-function therapyStepHeader(n,label){
- return '<div class="therapy-progress"><div><strong>Paso '+n+' de 3</strong><span>'+label+'</span></div><div class="therapy-track" role="progressbar" aria-label="Progreso del asistente" aria-valuemin="0" aria-valuemax="3" aria-valuenow="'+n+'"><span style="width:'+(n/3*100)+'%"></span></div></div>';
-}
+function treatmentHome(){return unifiedTreatment();}
 function therapyProfile(r){
  const title=r.contradictions.length?'Datos discordantes':r.improved?'IC con FEVI mejorada':r.clinicalHF?r.phenotypeLabel:r.preclinical?'Sin IC clínica establecida':'Perfil clínico pendiente';
  const meta=[r.stage!==null?'Estadio '+r.stageLabel:'Estadio pendiente',r.nyha?'NYHA '+r.nyha:'',r.situation==='compensated'?'Compensada':r.situation==='congested'?'Congestión':r.urgent?'Valoración urgente':r.clinicalHF?'Situación pendiente':''].filter(Boolean).join(' · ');
@@ -345,13 +392,9 @@ function therapySafetyStatus(d){
  if(!d.labsConfirmed&&d.labsAvailable)messages.push('<p class="stage-hint">Confirma la vigencia de los resultados antes de utilizarlos en una decisión farmacológica.</p>');
  return messages.join('');
 }
-function therapyStepOne(){
- const d=treatmentSafetyData(clinicalContext),r=d.profile;
+function treatmentVitalsView(d){
  const field=(key,label,unit)=>'<label class="therapy-field"><span>'+label+'</span><span class="therapy-entry"><input type="text" inputmode="decimal" autocomplete="off" data-therapy-input="'+key+'" aria-label="'+label+'" value="'+(d.values[key]===null?'':String(d.values[key]).replace('.',','))+'" placeholder="—"><small>'+unit+'</small></span><small class="therapy-error" role="status"></small></label>';
- const urgent=r.urgent?'<div class="echo-safety urgent" role="alert"><strong>'+r.safety.title+'</strong><p>'+r.safety.text+'</p></div>':d.classificationNeedsReview?'<div class="echo-safety pending"><strong>Perfil clínico por revisar</strong><p>No se puede orientar una propuesta individual hasta completar la clasificación y la seguridad.</p></div>':r.next.kind==='advanced'?'<div class="echo-safety pending"><strong>Valoración especializada</strong><p>El perfil recuperado requiere revisar IC avanzada.</p></div>':'';
- const next=r.urgent?'<button class="sus-result-button urgent-next" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button>':'<button class="sus-result-button" type="button" data-action="therapy-next">Medicación actual ›</button>';
- const checked=d.labsConfirmed?'checked':'';
- return '<div class="page pearl-home ic-page class-page stage-page therapy-page">'+back('Tratamiento','treatment-home')+'<h1>Asistente terapéutico</h1>'+therapyStepHeader(1,'Perfil clínico y seguridad')+urgent+therapyProfile(r)+'<section class="pearl-card stage-card therapy-card"><h2>Constantes</h2><div class="therapy-bp"><span>Presión arterial</span><div>'+field('sbp','Sistólica','mmHg')+field('dbp','Diastólica','mmHg')+'</div></div>'+field('hr','Frecuencia cardiaca','lpm')+'<h2>Función renal y potasio</h2><div class="therapy-labs">'+field('egfr','FG estimado','mL/min/1,73 m²')+field('potassium','Potasio','mmol/L')+'</div><p class="stage-hint">Datos compartidos con Diagnóstico. Fecha de muestra no registrada; comprueba que son vigentes.</p><label class="sus-check therapy-confirm"><input type="checkbox" data-therapy-confirm '+checked+(d.labsAvailable?'':' disabled')+'><span>FG y potasio revisados y vigentes para esta evaluación.</span></label><div id="therapy-data-status">'+therapySafetyStatus(d)+'</div></section>'+next+'<p class="class-status">Registro educativo · Sin recomendaciones farmacológicas activas</p></div>';
+ return '<details class="pearl-card unified-panel" data-panel="treatment-vitals" '+(d.missing.length||!d.labsConfirmed?'open':'')+'><summary><span>Constantes y analítica<small id="unified-vitals-state">'+(d.missing.length?'Pendientes · '+d.missing.length:!d.labsConfirmed?'Confirmar vigencia':'Registradas')+'</small></span></summary><div class="unified-panel-body"><div class="therapy-bp"><span>Presión arterial</span><div>'+field('sbp','Sistólica','mmHg')+field('dbp','Diastólica','mmHg')+'</div></div>'+field('hr','Frecuencia cardiaca','lpm')+'<div class="therapy-labs">'+field('egfr','FG estimado','mL/min/1,73 m²')+field('potassium','Potasio','mmol/L')+'</div><p class="stage-hint">Datos compartidos con Diagnóstico. Comprueba su vigencia.</p><label class="sus-check therapy-confirm"><input type="checkbox" data-therapy-confirm '+(d.labsConfirmed?'checked ':'')+(d.labsAvailable?'':'disabled')+'><span>FG y potasio revisados y vigentes para esta evaluación.</span></label><div id="therapy-data-status">'+therapySafetyStatus(d)+'</div><button type="button" class="text-link unified-done" data-action="unified-vitals-done">Listo ›</button></div></details>';
 }
 function medEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function medLabel(m){
@@ -365,7 +408,7 @@ function medLabel(m){
 function medChoice(id,key,label,value,options,style='chips'){
  return '<div class="med-choice '+style+'" role="group" aria-label="'+medEscape(label)+'">'+options.map(([v,t])=>'<button type="button" class="med-chip" data-action="med-choice" data-med-id="'+id+'" data-med-field="'+key+'" data-med-value="'+medEscape(v)+'" aria-pressed="'+(value===v)+'">'+medEscape(t)+'</button>').join('')+'</div>';
 }
-function medicationRow(m,open=false){
+function medicationRow(m,open=false,openContext=false){
  const id=m.id;
  const input=(key,label,value,mode='text',limit=80)=>'<label class="med-field"><span>'+label+'</span><input type="text" inputmode="'+mode+'" autocomplete="off" maxlength="'+limit+'" data-med-id="'+id+'" data-med-field="'+key+'" aria-label="'+medEscape(label)+'" value="'+medEscape(value)+'" placeholder="—"></label>';
  const active=!['unknown','none'].includes(m.drug),other=m.drug==='other',arni=m.drug==='Sacubitrilo/valsartán';
@@ -376,7 +419,7 @@ function medicationRow(m,open=false){
  const customInputs=arni?'<div class="med-dose-grid">'+input('dose','Sacubitrilo (mg)',m.dose,'decimal')+input('dose2','Valsartán (mg)',m.dose2,'decimal')+'</div>':input('dose',other?'Dosis y unidad por toma':'Otra dosis por toma (mg)',m.dose,other?'text':'decimal');
  const doseOptions=preset.length?'<p class="med-label">Dosis por toma (mg)'+(m.drug==='Metoprolol succinato'?' · mg de succinato (no equivalentes de tartrato)':'')+'</p>'+medChoice(id,'quick-dose','Dosis por toma',normalized,preset.map(v=>[v,v]))+'<details class="stage-context med-context" data-panel="med-custom-'+id+'" '+(custom?'open':'')+'><summary>Otra dosis</summary>'+customInputs+'</details>':customInputs;
  const dose=active?(other?input('name','Principio activo',m.name):'')+doseOptions+'<p class="med-label">Frecuencia</p>'+medChoice(id,'frequency','Frecuencia',m.frequency,medicationFrequencyOptions(m).map(([v,t])=>[v,v==='other'?'Otra pauta':t.replace('Cada ','')]))+(m.frequency==='other'?input('customFrequency','Pauta exacta',m.customFrequency):''):'';
- const detail=m.drug==='none'?'<details class="stage-context med-context" data-panel="med-context-'+id+'"><summary>Motivo de ausencia (opcional)'+(m.reason!=='unknown'?' · Registrado':'')+'</summary>'+medChoice(id,'reason','Motivo',m.reason,MEDICATION_ABSENCE_REASONS)+(m.reason!=='unknown'?input('note','Detalle (opcional)',m.note,'text',240):'')+'</details>':active?'<details class="stage-context med-context" data-panel="med-context-'+id+'"><summary>Tolerancia (opcional)'+(m.tolerance!=='unknown'?' · Registrada':'')+'</summary>'+medChoice(id,'tolerance','Tolerancia',m.tolerance,MEDICATION_TOLERANCE)+(m.tolerance==='problem'?input('note','Problema referido',m.note,'text',240):'')+'</details>':'';
+ const detail=m.drug==='none'?'<details class="stage-context med-context" data-panel="med-context-'+id+'"><summary>Motivo de ausencia (opcional)'+(m.reason!=='unknown'?' · Registrado':'')+'</summary>'+medChoice(id,'reason','Motivo',m.reason,MEDICATION_ABSENCE_REASONS)+(m.reason!=='unknown'?input('note','Detalle (opcional)',m.note,'text',240):'')+'</details>':active?'<details class="stage-context med-context" data-panel="med-context-'+id+'" '+(openContext?'open':'')+'><summary>Tolerancia y contexto de ajuste (opcional)'+(m.tolerance!=='unknown'?' · Registrada':'')+'</summary>'+medChoice(id,'tolerance','Tolerancia',m.tolerance,MEDICATION_TOLERANCE)+(m.tolerance==='problem'?medChoice(id,'problem','Problema de tolerancia',m.problem||'unknown',medicationProblemOptions(m))+(m.problem==='other'||!m.problem||m.problem==='unknown'?input('note','Problema referido',m.note,'text',240):''):'')+(other?'<p class="med-label">Clasificación profesional del medicamento adicional</p>'+medChoice(id,'otherClass','Clasificación adicional',m.otherClass||'unknown',[['unknown','Sin comprobar'],['outside','Fuera de familias basales']]):input('product','Presentación exacta (nombre comercial)',m.product||'')+'<p class="med-label">Indicación real</p>'+medChoice(id,'indication','Indicación real',m.indication||'unknown',MEDICATION_INDICATIONS)+input('doseDays','Días con la pauta actual',m.doseDays||'','numeric')+(m.drug==='Finerenona'?input('initialEgfr','FG al inicio de finerenona',m.initialEgfr||'','decimal'):'')+(['Finerenona','Sacubitrilo/valsartán','Candesartán','Valsartán','Enalapril','Ramipril'].includes(m.drug)?input('priorEgfr','FG previo al ajuste',m.priorEgfr||'','decimal'):''))+'</details>':'';
 
  const name=m.drug==='other'?m.name||'Otro medicamento':m.drug;
  return '<details class="med-row med-accordion" data-panel="med-row-'+id+'" data-med-row="'+id+'" '+(open?'open':'')+'><summary><span><small class="med-family-label">'+medEscape(medicationFamilyLabel(m))+'</small><strong>'+medEscape(name)+'</strong><small class="med-row-value">'+medEscape(medLabel(m).slice(name.length).trim()||'Pauta pendiente')+'</small></span></summary><div class="med-row-body">'+dose+detail+'<div class="med-row-actions"><button type="button" class="text-link med-delete" data-action="med-remove" data-med-id="'+id+'">Quitar</button><button type="button" class="text-link med-done" data-action="med-done" data-med-id="'+id+'">Listo ›</button></div><p class="med-row-error" role="status"></p></div></details>';
@@ -392,50 +435,241 @@ function medicationCatalogView(m){
  const families=MEDICATION_FAMILIES.map(([id,label,drugs])=>'<section class="med-catalog-family"><h3>'+label+'</h3><div class="med-catalog-drugs">'+drugs.map(drug=>'<button type="button" class="med-catalog-drug" data-action="med-add-named" data-med-drug="'+medEscape(drug)+'"'+(m.additional.length>=30?' disabled':'')+'>'+medEscape(drug)+'<span aria-hidden="true">+</span></button>').join('')+'</div></section>').join('');
  return '<details class="med-catalog" data-panel="med-catalog" '+(m.active.length?'':'open')+'><summary>+ Añadir medicamento</summary><div class="med-catalog-content">'+families+'<button type="button" class="text-link med-add" data-action="med-add-named" data-med-drug="other"'+(m.additional.length>=30?' disabled':'')+'>+ Otro medicamento</button></div></details>';
 }
-function medicationSafetyView(){
- const alerts=medicationSafety(clinicalContext);
- return alerts.map(a=>'<div class="med-safety-alert '+a.level+'" role="'+(a.level==='red'?'alert':'status')+'"><strong>'+medEscape(a.title)+'</strong><p>'+medEscape(a.text)+'</p><a class="text-link" href="'+a.source+'" target="_blank" rel="noopener noreferrer">Ficha técnica ›</a></div>').join('');
+function medicationSafetyView(alerts=medicationSafety(clinicalContext),compact=false){
+ const renderAlert=a=>'<div class="med-safety-alert '+a.level+'" role="'+(a.level==='red'?'alert':'status')+'"><strong>'+medEscape(a.title)+'</strong><p>'+medEscape(a.text)+'</p><a class="text-link" href="'+a.source+'" target="_blank" rel="noopener noreferrer">Consultar fuente ›</a></div>';
+ // Keep actionable red/amber alerts visible; informational monitoring stays in a
+ // collapsed panel, without suppressing any underlying rule or source.
+ const visible=alerts.filter(a=>a.level!=='blue'),monitor=alerts.filter(a=>a.level==='blue');
+ return (compact?'':'<p class="stage-hint">Interacciones: comprobación parcial.</p>')+visible.map(renderAlert).join('')+(monitor.length?'<details class="stage-context med-context" data-panel="med-monitoring"><summary>Controles recomendados · '+monitor.length+'</summary>'+monitor.map(renderAlert).join('')+'</details>':'')+(compact?'':'<details class="stage-context med-context" data-panel="med-safety-scope"><summary>Alcance de la comprobación</summary><p class="stage-hint">No detectar una alerta no descarta interacciones ni contraindicación. Prototipo educativo, no validado para decisiones asistenciales.</p></details>');
 }
 function medicationStatus(m){
  const pending=[...(!m.reviewed?['Lista pendiente de confirmar']:m.unknown.length?['Familias pendientes de identificar en la medicación registrada']:[]),...m.missing.map(x=>x.label)];
  return (m.duplicates.length?'<div class="np-alert" role="alert"><strong>Revisar posibles duplicidades</strong><ul>'+m.duplicates.map(x=>'<li>'+medEscape(x)+'</li>').join('')+'</ul></div>':'')+(pending.length?'<details class="stage-context med-pending" data-panel="med-pending"><summary>Datos pendientes · '+pending.length+'</summary><ul>'+pending.map(x=>'<li>'+medEscape(x)+'</li>').join('')+'</ul><p>Un dato desconocido no equivale a ausencia de tratamiento.</p></details>':'<p class="stage-hint">Pautas registradas. Detección limitada a reglas verificadas; no equivale a ausencia de interacciones.</p>');
 }
+function externalMedicationStatus(m){
+ if(!m.otherRows.length)return '';
+ return '<div class="stage-hint"><p>Medicamentos adicionales: clasifica cada uno desde su apartado de contexto. Si pertenece a una familia basal reconocida, requiere revisión individual.</p><label class="sus-check therapy-confirm"><input type="checkbox" data-med-external '+(m.externalReviewValid?'checked':'')+(m.externalReady?'':' disabled')+'><span>He verificado los principios activos y sus interacciones con la lista actual en una fuente externa, teniendo en cuenta estos datos clínicos. No equivale a una comprobación automática.</span></label></div>';
+}
+function absenceReasonView(m){
+ return '<details class="stage-context med-context" data-panel="med-absence"><summary>Motivos de ausencia o retirada (opcional)</summary><p class="stage-hint">Registra una contraindicación o intolerancia previa para evitar una propuesta de reinicio de esa familia.</p>'+m.groups.filter(g=>m.familyStatus.find(f=>f.id===g.id)?.status!=='present').map(g=>'<p class="med-label">'+medEscape(g.label)+'</p>'+medChoice(g.id,'absence-reason','Motivo de ausencia',g.reason,MEDICATION_ABSENCE_REASONS)).join('')+'</details>';
+}
 function refreshMedication(){
  const m=medicationSummary(clinicalContext),c=document.querySelector('[data-med-confirm]'),status=document.getElementById('med-status');
  if(c)c.checked=m.reviewed;
  if(status)replacePanelContent(status,medicationStatus(m));
- const safety=document.getElementById('med-safety');if(safety)replacePanelContent(safety,medicationSafetyView());
+ const safety=document.getElementById('med-safety');if(safety&&!document.querySelector('.unified-treatment'))replacePanelContent(safety,medicationSafetyView());
+ const external=document.getElementById('med-external');if(external)replacePanelContent(external,externalMedicationStatus(m));
  for(const row of [...m.groups,...m.additional]){const value=document.querySelector('[data-med-row="'+row.id+'"] .med-row-value');if(value){const name=row.drug==='other'?row.name||'Otro medicamento':row.drug;value.textContent=medLabel(row).slice(name.length).trim()||'Pauta pendiente';const parent=value.closest('summary');parent.querySelector('strong').textContent=name;parent.querySelector('.med-family-label').textContent=medicationFamilyLabel(row);}}
 }
-function therapyStepTwo(){
- const r=classificationSummary(clinicalContext),m=medicationSummary(clinicalContext);
- const firstPending=m.active.find(x=>!medicationEntryComplete(m,x.id))?.id;
- const next=r.urgent?'<button class="sus-result-button urgent-next" type="button" data-action="ic-section" data-section="descompensada">IC descompensada (en desarrollo) ›</button>':'<button class="sus-result-button" type="button" data-action="therapy-proposal">Ver propuesta de tratamiento ›</button>';
- return '<div class="page pearl-home ic-page class-page stage-page therapy-page medication-page">'+back('Perfil clínico y seguridad','therapy-first')+'<h1>Medicación actual</h1>'+therapyStepHeader(2,'Registro de tratamiento')+(r.urgent?situationSafety(r):'')+'<section class="pearl-card stage-card med-card"><h2 class="med-list-title">Tratamiento registrado</h2>'+(m.active.length?m.active.map(x=>medicationRow(x,x.id===firstPending)).join(''):'<p class="med-empty">Ningún medicamento registrado.</p>')+ '<div id="med-safety">'+medicationSafetyView()+'</div>'+medicationCatalogView(m)+'<label class="sus-check therapy-confirm"><input type="checkbox" data-med-confirm '+(m.reviewed?'checked':'')+'><span>Confirmo que he registrado toda la medicación relevante, incluso si no toma ninguna.</span></label><div id="med-status">'+medicationStatus(m)+'</div></section>'+next+'<p class="class-status">Registro educativo · Sin recomendaciones farmacológicas activas</p></div>';
+function treatmentMedicationView(m){
+ const requested=m.active.find(x=>x.id===proposalMedicationId)?.id;
+ const firstPending=requested||m.active.find(x=>!medicationEntryComplete(m,x.id))?.id;
+ return '<details class="pearl-card unified-panel med-card" data-panel="treatment-medication" '+(!m.reconciled||requested?'open':'')+'><summary><span>Medicación actual<small id="unified-med-state">'+m.active.length+' registrada'+(m.active.length===1?'':'s')+(m.reconciled?' · Confirmada':' · Pendiente de revisión')+'</small></span></summary><div class="unified-panel-body">'+(m.active.length?m.active.map(x=>medicationRow(x,x.id===firstPending,x.id===requested)).join(''):'<p class="med-empty">Ningún medicamento registrado.</p>')+medicationCatalogView(m)+absenceReasonView(m)+'<div id="med-external">'+externalMedicationStatus(m)+'</div><label class="sus-check therapy-confirm"><input type="checkbox" data-med-confirm '+(m.reviewed?'checked':'')+'><span>Confirmo que he registrado toda la medicación relevante, incluso si no toma ninguna.</span></label><div id="med-status">'+medicationStatus(m)+'</div></div></details>';
 }
-function therapyStepThree(){
- const p=treatmentProposal(clinicalContext),r=p.profile;
- const labels={start:'Valorar inicio',titrate:'Valorar titulación',switch:'Valorar sustitución',maintain:'Continuidad del tratamiento',review:'Revisar',follow:'Seguimiento'};
+// Step 3 presents evaluated actions; it does not calculate clinical eligibility.
+function candidateRiskView(a,scope=a.candidate){
+ if(!a.screening?.items?.length)return '';
+ return '<div class="proposal-risk"><p class="stage-hint">'+medEscape(a.candidate)+' · '+a.screening.pending.length+' comprobaciones pendientes. Cribado parcial.</p>'+a.screening.items.map(item=>'<div class="np-factor"><span>'+medEscape(item.label)+'</span><div class="np-segment" role="group" aria-label="'+medEscape(item.label)+'">'+[['yes','Sí'],['no','No'],['unknown','?']].map(([value,label])=>'<button type="button" data-action="therapy-risk" data-risk-scope="'+medEscape(scope)+'" data-risk-key="'+item.key+'" data-risk-value="'+value+'" aria-label="'+(value==='unknown'?'Sin valorar':label)+'" aria-pressed="'+(item.value===value)+'">'+label+'</button>').join('')+'</div></div>').join('')+'</div>';
+}
+const proposalLabels={start:'Valorar inicio',titrate:'Valorar titulación',switch:'Valorar sustitución',reduce:'Valorar reducción',stop:'Valorar suspensión',restart:'Valorar reintroducción',maintain:'Continuidad del tratamiento',review:'Revisar antes de decidir',follow:'Seguimiento'};
+function proposalStatus(a){
+ if(a.presentation?.transition)return 'Valorar sustitución por ARNI';
+ if(a.screening?.positives.length)return 'Revisar riesgo registrado';
+ if(a.kind==='review'&&a.candidate)return 'Revisar antes de decidir';
+ return a.presentation?.label||proposalLabels[a.kind]||'Revisar';
+}
+// Store absolute instants in the engine; display in the device's local time.
+// Reject nonexistent local times, invalid dates and ambiguous DST times.
+// No timer, alarm or medication order is created.
+function transitionLocalValue(iso){
+ if(!iso)return '';
+ const d=new Date(iso);if(!Number.isFinite(d.getTime()))return '';
+ const p=n=>String(n).padStart(2,'0');
+ return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
+}
+function transitionIsoValue(value){
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return '';
+ const d=new Date(value);
+ if(!Number.isFinite(d.getTime())||transitionLocalValue(d.toISOString())!==value)return '';
+ // Check for a second instant with the same wall time around an offset transition.
+ for(const delta of [-120,-90,-60,-30,30,60,90,120]){
+  if(transitionLocalValue(new Date(d.getTime()+delta*60000).toISOString())===value)return '';
+ }
+ return d.toISOString();
+}
+function proposalTransitionView(plan){
+ if(!plan)return '';
+ const f=(key,label)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="datetime-local" step="60" data-transition-id="'+medEscape(plan.id)+'" data-transition-field="'+key+'" value="'+medEscape(transitionLocalValue(plan.data[key]))+'"></label>';
+ const limit=plan.limit?'<p class="proposal-transition-limit">Límite horario teórico (36 h): <strong>'+medEscape(new Date(plan.limit).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}))+'</strong></p>':'';
+ const interval=plan.elapsed!==null?'<p>Intervalo planificado: <strong>'+medEscape(String(Math.round(plan.elapsed*100)/100).replace('.',','))+' h</strong></p>':'';
+ return '<div class="proposal-transition" data-transition-plan="'+medEscape(plan.id)+'"><h4>Comprobar transición '+medEscape(plan.from)+' → ARNI</h4><p class="stage-hint">Plan orientativo · hora local del dispositivo. No registra una retirada efectiva.</p>'+f('lastDose','Última dosis, real o prevista')+f('firstDose','Primera dosis prevista de ARNI')+limit+interval+'<p class="med-label">¿Está previsto evitar solapamiento?</p><div class="np-segment" role="group" aria-label="Plan sin solapamiento">'+[['yes','Sí'],['no','No'],['unknown','?']].map(([value,label])=>'<button type="button" data-action="transition-choice" data-transition-id="'+medEscape(plan.id)+'" data-transition-value="'+value+'" aria-label="'+(value==='unknown'?'Sin valorar':label)+'" aria-pressed="'+(plan.data.noOverlap===value)+'">'+label+'</button>').join('')+'</div><p class="proposal-transition-status '+medEscape(plan.status)+'" role="status">'+medEscape(plan.detail)+'</p><p class="stage-hint">Un intervalo correcto no confirma que pueda iniciarse el medicamento.</p></div>';
+}
+function proposalRenalShared(p,m){
+ // Keep the shared panel reachable even if a changed sample invalidates a
+ // previous confirmation and the engine temporarily suppresses actions.
+ const relevant=m.active.filter(row=>['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Eplerenona','Finerenona'].includes(row.drug));
+ if(!relevant.length||p.status==='urgent')return '';
+ const r=p.renal,needsCrcl=relevant.some(row=>['Enalapril','Ramipril','Eplerenona'].includes(row.drug)),needsCr=relevant.some(row=>['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán'].includes(row.drug));
+ const date=(key,label,value,disabled=false)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="date" max="'+localClinicalDate()+'" data-renal-field="'+key+'" value="'+medEscape(value)+'" '+(disabled?'disabled':'')+'></label>';
+ const number=(key,label,value)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="text" inputmode="decimal" autocomplete="off" data-renal-field="'+key+'" value="'+medEscape(value===null?'':String(value).replace('.',','))+'" placeholder="—"></label>';
+ const age=k=>r.days[k]===null?'':(' · hace '+r.days[k]+' días');
+ const fgk=date('egfrDate','Fecha de FG '+(r.values.egfr??'—')+age('egfr'),r.dates.egfr,r.values.egfr===null)+date('potassiumDate','Fecha de K '+(r.values.potassium??'—')+age('potassium'),r.dates.potassium,r.values.potassium===null);
+ const cr=needsCr?number('creatinine','Creatinina actual (mg/dL)',r.values.creatinine)+date('creatinineDate','Fecha de creatinina'+age('creatinine'),r.dates.creatinine,r.values.creatinine===null):'';
+ const cl=needsCrcl?number('crcl','Aclaramiento de creatinina (mL/min)',r.crcl)+date('crclDate','Fecha del aclaramiento',r.crclDate,r.crcl===null)+'<p class="stage-hint">Introduce el aclaramiento medido o calculado previamente. No copiar aquí el FG indexado.</p>':'';
+ return '<details class="pearl-card proposal-renal-shared" data-panel="proposal-renal-shared"><summary>Analítica y función renal · '+(r.coreReady?'Vigencia revisada':'Por comprobar para ajustes')+'</summary><p class="stage-hint">Datos compartidos para los ajustes que los necesitan. Las fechas son de extracción, no de introducción en la app.</p><div class="proposal-renal-grid">'+fgk+cr+cl+'</div><p class="med-label">¿Función renal clínicamente estable?</p><div class="np-segment" role="group" aria-label="Estabilidad de función renal">'+[['yes','Sí'],['no','No'],['unknown','?']].map(([value,label])=>'<button type="button" data-action="renal-stable" data-renal-value="'+value+'" aria-label="'+(value==='unknown'?'Sin valorar':label)+'" aria-pressed="'+(r.stable===value)+'">'+label+'</button>').join('')+'</div><label class="sus-check therapy-confirm"><input type="checkbox" data-renal-confirm '+(r.confirmed?'checked ':'')+(r.stable!=='yes'||!r.dates.egfr||!r.dates.potassium?'disabled':'')+'><span>Datos y fechas revisados; adecuados para esta evaluación y contexto clínico.</span></label><p class="stage-hint">No hay una caducidad universal. Confirmar según situación clínica y tratamiento. Si cambian los datos, se revisa de nuevo.</p></details>';
+}
+function proposalRenalTrendView(data){
+ if(!data)return '';
+ const {trend,id}=data,number=(key,label,value)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="text" inputmode="decimal" data-trend-id="'+medEscape(id)+'" data-trend-key="'+key+'" value="'+medEscape(Number.isFinite(value)?String(value).replace('.',','):'')+'" placeholder="—"></label>';
+ const date=(key,label,value)=>'<label class="proposal-transition-field"><span>'+label+'</span><input type="date" max="'+localClinicalDate()+'" data-trend-id="'+medEscape(id)+'" data-trend-key="'+key+'" value="'+medEscape(value)+'"></label>';
+ if(!data.needsTrend)return '';
+ const fg=number('priorEgfr','FG previo a esta pauta',trend.previous)+date('priorEgfrDate','Fecha de FG previo',trend.fgDate);
+ const cr=data.needsCreatinine?number('priorCreatinine','Creatinina previa (mg/dL)',trend.previousCr)+date('priorCreatinineDate','Fecha de creatinina previa',trend.crDate):'';
+ const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
+ const delta=trend.comparableFg?'<p>Descenso relativo del FG: <strong>'+fmt(trend.fgDrop)+' %</strong></p>':'<p class="stage-hint">Para comparar FG se necesitan mediciones fechadas y contexto renal revisado.</p>';
+ const deltaCr=trend.comparableCr?'<p>Aumento relativo de creatinina: <strong>'+fmt(trend.creatinineRise)+' %</strong></p>':'';
+ return '<div class="proposal-transition" data-renal-trend="'+medEscape(id)+'"><h4>Evolución respecto a la pauta actual</h4><div class="proposal-renal-grid">'+fg+cr+'</div>'+delta+deltaCr+'<p class="stage-hint">Un cambio relativo aislado no establece lesión renal aguda ni indica retirada automática.</p></div>';
+}
+function proposalInput(key,label,value='',unit='',type='text'){
+ return '<label class="proposal-inline-field"><span>'+medEscape(label)+(unit?' · '+medEscape(unit):'')+'</span><input type="'+type+'" '+(type==='number'?'min="0" step="1"':['name','customFrequency'].includes(key)?'inputmode="text"':'inputmode="decimal"')+' name="'+medEscape(key)+'" value="'+medEscape(value)+'" autocomplete="off" placeholder="—"></label>';
+}
+function proposalSelect(key,label,value,options){
+ return '<label class="proposal-inline-field"><span>'+medEscape(label)+'</span><select name="'+medEscape(key)+'">'+options.map(([v,t])=>'<option value="'+medEscape(v)+'" '+(v===value?'selected':'')+'>'+medEscape(t)+'</option>').join('')+'</select></label>';
+}
+function proposalForm(kind,id,fields,label='Actualizar propuesta'){
+ return '<form class="proposal-inline-form" data-proposal-form="'+kind+'" '+(id?'data-proposal-row="'+medEscape(id)+'"':'')+'><div class="proposal-inline-grid">'+fields+'</div><p class="proposal-form-error" role="status"></p><button class="proposal-apply" type="submit">'+label+' ›</button></form>';
+}
+function proposalMissingView(p,m){
+ const d=p.missingData;if(!d||p.status==='urgent')return '';
+ const links=d.classification.map(x=>'<button type="button" class="text-link proposal-required-link" data-action="proposal-classification" data-section="'+medEscape(x.section)+'">'+medEscape(x.label)+' ›</button>').join('');
+ const med=d.medRows.map(x=>'<button type="button" class="text-link proposal-required-link" data-action="proposal-edit-medication" data-med-id="'+medEscape(x.id)+'">'+medEscape(x.label)+' · completar pauta ›</button>').join('');
+ const v=d.profileFields.length||d.confirmLabs?'<button type="button" class="text-link proposal-required-link" data-action="unified-open" data-target="treatment-vitals">Completar constantes o vigencia de analítica ›</button>':'';
+ const mlink=d.confirmMedication||d.reviewMedication?'<button type="button" class="text-link proposal-required-link" data-action="unified-open" data-target="treatment-medication">Revisar medicación actual ›</button>':'';
+ return links+med+v+mlink?'<div class="unified-required">'+links+v+med+mlink+'</div>':'';
+}
+function proposalAdjustmentView(meta){
+ if(!meta?.fields?.length)return '';
+ const row=medicationSummary(clinicalContext).active.find(r=>r.id===meta.id);if(!row)return '';
+ const fields=meta.fields.map(key=>{
+  if(key==='product')return '<label class="proposal-inline-field"><span>Presentación exacta</span><input type="text" name="product" value="'+medEscape(row.product||'')+'" placeholder="Nombre comercial" autocomplete="off"><small>Ficha de referencia: '+medEscape(meta.referenceProduct)+'</small></label>';
+  if(key==='indication')return proposalSelect(key,'Indicación real',row.indication||'unknown',MEDICATION_INDICATIONS);
+  if(key==='tolerance')return proposalSelect(key,'Tolerancia',row.tolerance||'unknown',MEDICATION_TOLERANCE);
+  if(key==='doseDays')return proposalInput(key,'Días con la pauta actual',row.doseDays||'','','number');
+  if(key==='ecg')return proposalSelect(key,'ECG registrado',clinicalContext.results?.ecg?.value||'unknown',REPORT_FIELDS.ecg.options);
+  return '';
+ }).join('');
+ return '<div class="proposal-adjustment"><p class="med-label">Completar para valorar el ajuste</p>'+proposalForm('adjustment',row.id,fields)+'</div>';
+}
+function proposalDetails(a,index,{shared=false,summary='Requisitos y fuente',includeDetail=false}={}){
+ const panel=a.candidate?encodeURIComponent(a.candidate):'action-'+index;
+ return '<details class="stage-context proposal-details" data-panel="proposal-'+panel+'"><summary>'+medEscape(summary)+'</summary>'+(includeDetail?'<p>'+medEscape(a.detail)+'</p>':'')+(shared?'':candidateRiskView(a))+proposalTransitionView(a.presentation?.transition)+proposalRenalTrendView(a.presentation?.renalContext)+'<p>'+medEscape(a.check)+'</p><a class="text-link" href="'+medEscape(a.source)+'" target="_blank" rel="noopener noreferrer">Consultar fuente ›</a></details>';
+}
+function proposalAction(a,index,shared=false){
+ const name=a.candidate||a.title;
+ // Compact dose label is only shown for a candidate that still has kind=start.
+ // When the motor downgrades to review, its full reason remains visible.
+ const compact=shared&&a.kind==='start'&&a.presentation?.referenceDose;
+ const status=a.kind==='follow'||compact?'':('<p class="proposal-action-status '+(a.kind==='start'?'start':'review')+'">'+medEscape(proposalStatus(a))+'</p>');
+ const summary=a.screening&&!shared?(a.screening.pending.length?'Comprobaciones pendientes · '+a.screening.pending.length:'Requisitos y fuente'):'Requisitos y fuente';
+ const follow=a.presentation?.monitoring?.length?'<div class="proposal-follow"><p>Controles a individualizar</p><ul>'+a.presentation.monitoring.map(label=>'<li>'+medEscape(label)+'</li>').join('')+'</ul></div>':'';
+ const heading=compact?'<div class="proposal-dose-row"><h3>'+medEscape(name)+'</h3><strong>'+medEscape(a.presentation.referenceDose)+'</strong></div>':'<h3>'+medEscape(name)+'</h3>';
+ return '<article class="proposal-action" data-proposal-kind="'+medEscape(a.kind)+'">'+heading+status+(compact?'':'<p class="proposal-action-detail">'+medEscape(a.detail)+'</p>')+follow+proposalDetails(a,index,{shared,summary,includeDetail:!!compact})+'</article>';
+}
+function proposalAlternativeGroup(rows){
+ // Same context keys are asked once; each evaluated alternative retains its source.
+ const items=[...new Map(rows.flatMap(({a})=>a.screening?.items||[]).map(item=>[item.key,item])).values()];
+ const pending=items.filter(item=>item.value==='unknown');
+ const shared=items.length>0;
+ const options=rows.map(({a,index},i)=>(i?'<div class="proposal-or">o bien</div>':'')+proposalAction(a,index,shared)).join('');
+ return '<div class="proposal-alternatives" data-proposal-alternative="sglt2"><div class="proposal-alternative-head"><h3>iSGLT2</h3><span>'+(rows.some(({a})=>a.kind==='start')?'Valorar inicio':'Revisar antes de decidir')+'</span></div><p class="proposal-alternative-note">'+(rows.length>1?'Opciones alternativas, no asociar dos iSGLT2. Dosis habituales de referencia.':'Opción evaluada por el motor; no asociar dos iSGLT2.')+'</p>'+options+(shared?'<details class="stage-context proposal-details proposal-shared" data-panel="proposal-sglt2-checks"><summary>'+(pending.length?'Comprobaciones comunes pendientes · '+pending.length:'Revisar comprobaciones comunes')+'</summary>'+candidateRiskView({candidate:'iSGLT2',screening:{items,pending}},'sglt2')+'</details>':'')+'</div>';
+}
+function proposalMedicationCard(row,rows){
+ const name=row.drug==='other'?row.name||'Otro medicamento':row.drug;
+ const dose=medLabel(row).slice(name.length).trim();
+ return '<div class="proposal-medication" data-proposal-medication="'+medEscape(row.id)+'"><div class="proposal-medication-head"><div><h3>'+medEscape(name)+'</h3><p class="proposal-current">Actual: '+medEscape(dose||'Pauta pendiente')+'</p></div><span class="proposal-family">'+medEscape(medicationFamilyLabel(row))+'</span></div>'+rows.map(({a,index})=>{
+  const show=a.presentation?.showDetail||!['review','maintain'].includes(a.kind);
+  const required=a.presentation?.adjustment;
+  const renal=a.presentation?.renalContext,needShared=renal&&(!renal.trend.coreReady||renal.needsCrcl&&!renal.trend.crclReady);
+  const renalLink=needShared?'<button type="button" class="text-link proposal-required-link" data-action="proposal-open-renal">Completar analítica compartida ›</button>':'';
+  const needTrend=renal?.needsTrend&&!renal.trend.comparableFg;
+  const summary=needTrend?'Completar evolución renal de esta pauta':show?'Requisitos y fuente':proposalStatus(a);
+  return '<article class="proposal-action proposal-medication-action" data-proposal-kind="'+medEscape(a.kind)+'">'+(show?'<p class="proposal-action-status review">'+medEscape(proposalStatus(a))+'</p><p class="proposal-action-detail">'+medEscape(a.detail)+'</p>':'')+proposalAdjustmentView(required)+renalLink+proposalDetails(a,index,{summary,includeDetail:!show})+'</article>';
+ }).join('')+'<button class="text-link proposal-edit" type="button" data-action="proposal-edit-medication" data-med-id="'+medEscape(row.id)+'">Revisar datos de esta pauta ›</button></div>';
+}
+function proposalSections(p,m,onlyFollow=false){
+ const indexed=p.actions.map((a,index)=>({a,index}));
+ const sectionOf=({a})=>a.presentation?.section||({start:'complete',titrate:'optimize',switch:'optimize',maintain:'maintain',follow:'follow'})[a.kind]||'review';
+ const sections=[['review','Revisiones previas'],['complete','Tratamiento por completar'],['optimize','Optimización del tratamiento actual'],['maintain','Continuidad del tratamiento'],['follow','Seguimiento']];
+ const meds=new Map(m.active.map(row=>[row.id,row]));
+ return sections.filter(([section])=>onlyFollow?section==='follow':section!=='follow').map(([section,label])=>{
+  const rows=indexed.filter(x=>sectionOf(x)===section);
+  if(!rows.length)return '';
+  const rendered=new Set(),body=[];
+  for(const entry of rows){
+   const {a,index}=entry,view=a.presentation||{};
+   if(view.alternativeGroup==='sglt2'){
+    if(rendered.has('alt-sglt2'))continue;
+    rendered.add('alt-sglt2');body.push(proposalAlternativeGroup(rows.filter(x=>x.a.presentation?.alternativeGroup==='sglt2')));continue;
+   }
+   if(view.medicationId&&meds.has(view.medicationId)){
+    const key='med-'+view.medicationId;if(rendered.has(key))continue;rendered.add(key);
+    body.push(proposalMedicationCard(meds.get(view.medicationId),rows.filter(x=>x.a.presentation?.medicationId===view.medicationId)));continue;
+   }
+   body.push(proposalAction(a,index));
+  }
+  return '<section class="pearl-card proposal-group '+section+'" data-proposal-section="'+section+'"><h2>'+label+'</h2>'+body.join('')+'</section>';
+ }).join('');
+}
+function unifiedProfile(p){
  const v=p.values,fmt=n=>n===null?'—':String(n).replace('.',',');
- const values='<div class="proposal-vitals"><span>PA '+fmt(v.sbp)+'/'+fmt(v.dbp)+'</span><span>FC '+fmt(v.hr)+'</span><span>FG '+fmt(v.egfr)+'</span><span>K '+fmt(v.potassium)+'</span></div>';
- const blocked=p.status!=='conditional'?'<section class="pearl-card proposal-block '+(p.status==='urgent'?'urgent':'')+'"><h2>'+(p.status==='urgent'?'Prioridad urgente':'Revisión necesaria antes de proponer cambios')+'</h2><ul>'+[...p.urgent,...p.blockers].map(x=>'<li>'+medEscape(x)+'</li>').join('')+'</ul><div class="proposal-links"><button class="text-link" type="button" data-action="therapy-first">Revisar perfil y seguridad ›</button><button class="text-link" type="button" data-action="therapy-medication">Revisar medicación ›</button></div></section>':'<p class="proposal-note">Opciones condicionadas para revisión médica. No son órdenes de prescripción; verifica los requisitos desplegables antes de decidir.</p>';
- const groups=['review','start','titrate','switch','maintain','follow'];
- const sections=groups.map(kind=>{const rows=p.actions.filter(a=>a.kind===kind);if(!rows.length)return '';return '<section class="pearl-card proposal-group '+kind+'"><h2>'+labels[kind]+'</h2>'+rows.map((a,i)=>'<article class="proposal-action"><h3>'+medEscape(a.title)+'</h3><p>'+medEscape(a.detail)+'</p><details class="stage-context" data-panel="proposal-'+kind+'-'+i+'"><summary>Requisitos y fuente</summary><p>'+medEscape(a.check)+'</p><a class="text-link" href="'+a.source+'" target="_blank" rel="noopener noreferrer">Consultar fuente ›</a></details></article>').join('')+'</section>';}).join('');
- return '<div class="page pearl-home ic-page class-page stage-page therapy-page proposal-page">'+back('Medicación actual','therapy-medication')+'<h1>Propuesta de tratamiento</h1>'+therapyStepHeader(3,'Propuesta de tratamiento')+therapyProfile(r)+values+blocked+medicationSafetyView()+sections+(p.status==='urgent'?card(special[1],'ic-urgent'):'')+'<details class="pearl-card proposal-scope" data-panel="proposal-scope"><summary>Alcance y evidencia</summary><p>Prototipo educativo para casos ficticios adultos. Motor parcial, no validado clínicamente. No comprueba todas las contraindicaciones, interacciones ni indicaciones. No se recomienda usar en decisiones reales. Consulta original: <a href="'+p.source+'" target="_blank" rel="noopener noreferrer">ESC 2026</a>. Las dosis proceden de fichas técnicas enlazadas; las recomendaciones deben interpretarse según cada indicación.</p></details></div>';
+ const values='<div class="proposal-vitals">'+[['PA',fmt(v.sbp)+'/'+fmt(v.dbp),'mmHg'],['FC',fmt(v.hr),'lpm'],['FG',fmt(v.egfr),'mL/min/1,73 m²'],['K⁺',fmt(v.potassium),'mmol/L']].map(([label,value,unit])=>'<div class="proposal-vital"><small>'+label+'</small><strong>'+value+'</strong><span>'+unit+'</span></div>').join('')+'</div>';
+ return '<div class="proposal-profile">'+therapyProfile(p.profile)+values+'</div>';
+}
+function unifiedBlockers(p,m){
+ if(p.status==='conditional')return '';
+ const urgent=p.status==='urgent';
+ const correction=clinicalContext.treatmentAssessment?.risks?.ketoacidosis==='yes'?'<button type="button" class="text-link" data-action="therapy-risk" data-risk-key="ketoacidosis" data-risk-value="unknown">Corregir registro de sospecha de cetoacidosis ›</button>':'';
+ return '<section class="pearl-card proposal-block '+(urgent?'urgent':'')+'" '+(urgent?'role="alert"':'')+'><h2>'+(urgent?'Prioridad urgente':'Revisión necesaria antes de proponer cambios')+'</h2><ul>'+[...p.urgent,...p.blockers].map(x=>'<li>'+medEscape(x)+'</li>').join('')+'</ul>'+(urgent?correction+'<p>Valorar de forma urgente según el problema registrado. El circuito de IC descompensada aún está en desarrollo.</p>'+card(special[1],'ic-urgent'):proposalMissingView(p,m))+'</section>';
+}
+function unifiedProposalResult(p,m){
+ if(p.status!=='conditional')return '<section class="pearl-card unified-result"><h2>Propuesta terapéutica</h2><p class="stage-hint">'+(p.status==='urgent'?'No disponible durante una situación de prioridad urgente.':'Se actualizará al resolver las comprobaciones necesarias.')+'</p></section>';
+ return '<section class="unified-result"><h2>Propuesta terapéutica</h2><p class="proposal-note">Propuesta condicionada · comprobar los requisitos antes de decidir.</p>'+proposalSections(p,m)+'</section>';
+}
+function unifiedFollow(p,m){
+ const body=proposalSections(p,m,true);
+ return body?'<details class="pearl-card unified-panel" data-panel="treatment-follow"><summary>Seguimiento</summary><div class="unified-panel-body">'+body+'</div></details>':'';
+}
+function unifiedTreatment(){
+ const p=treatmentProposal(clinicalContext),m=medicationSummary(clinicalContext),d=treatmentSafetyData(clinicalContext);
+ return '<div class="page pearl-home ic-page class-page stage-page therapy-page proposal-page medication-page treatment-page unified-treatment">'+back('Insuficiencia cardiaca','ic')+'<h1>Tratamiento</h1><div id="unified-urgent">'+(p.status==='urgent'?unifiedBlockers(p,m):'')+'</div><div id="unified-profile">'+unifiedProfile(p)+'</div><div id="med-safety">'+(p.alerts.length?medicationSafetyView(p.alerts,true):'')+'</div><div id="unified-blockers">'+(p.status!=='urgent'?unifiedBlockers(p,m):'')+'</div>'+treatmentVitalsView(d)+treatmentMedicationView(m)+'<div id="unified-renal">'+proposalRenalShared(p,m)+'</div><div id="unified-proposal">'+unifiedProposalResult(p,m)+'</div><div id="unified-follow">'+unifiedFollow(p,m)+'</div><p class="proposal-note">Prototipo educativo · comprobación parcial de interacciones y contraindicaciones.</p><details class="pearl-card proposal-scope" data-panel="proposal-scope"><summary>Alcance y evidencia</summary><p>Casos ficticios adultos. Motor no validado clínicamente. La ausencia de una alerta o de un fármaco en la propuesta no confirma compatibilidad, indicación ni mantenimiento. No utilizar para decisiones reales. Consulta original: <a href="'+medEscape(p.source)+'" target="_blank" rel="noopener noreferrer">ESC 2026</a>. Las dosis son referencias de fichas técnicas y deben interpretarse según cada indicación.</p></details></div>';
+}
+function refreshUnifiedTreatment(){
+ if(!document.querySelector('.unified-treatment'))return;
+ const p=treatmentProposal(clinicalContext),m=medicationSummary(clinicalContext),d=treatmentSafetyData(clinicalContext);
+ const replace=(id,html)=>{const el=document.getElementById(id);if(el)replacePanelContent(el,html);};
+ replace('unified-urgent',p.status==='urgent'?unifiedBlockers(p,m):'');
+ replace('unified-profile',unifiedProfile(p));
+ replace('med-safety',p.alerts.length?medicationSafetyView(p.alerts,true):'');
+ replace('unified-blockers',p.status!=='urgent'?unifiedBlockers(p,m):'');
+ replace('unified-renal',proposalRenalShared(p,m));
+ replace('unified-proposal',unifiedProposalResult(p,m));
+ replace('unified-follow',unifiedFollow(p,m));
+ const v=document.getElementById('unified-vitals-state');if(v)v.textContent=d.missing.length?'Pendientes · '+d.missing.length:!d.labsConfirmed?'Confirmar vigencia':'Registradas';
+ const s=document.getElementById('unified-med-state');if(s)s.textContent=m.active.length+' registrada'+(m.active.length===1?'':'s')+(m.reconciled?' · Confirmada':' · Pendiente de revisión');
+}
+function openTreatmentPanel(name,id){
+ const panel=document.querySelector('[data-panel="'+name+'"]');if(!panel)return;
+ panel.open=true;
+ let target=panel.querySelector(':scope > summary');
+ if(id){const row=panel.querySelector('[data-med-row="'+id+'"]');if(row){row.open=true;const context=row.querySelector('[data-panel="med-context-'+id+'"]');if(context&&medicationEntryComplete(medicationSummary(clinicalContext),id))context.open=true;target=row.querySelector(':scope > summary');}}
+ target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
 }
 function refreshTherapySafety(){
  const d=treatmentSafetyData(clinicalContext),c=document.querySelector('[data-therapy-confirm]'),status=document.getElementById('therapy-data-status');
  if(c){c.disabled=!d.labsAvailable;c.checked=d.labsConfirmed;}
  if(status)status.innerHTML=therapySafetyStatus(d);
 }
-function treatmentDetail(id){
- if(id==='asistente')return therapyStepOne();
- if(id==='asistente/medicacion')return therapyStepTwo();
- if(id==='asistente/propuesta')return therapyStepThree();
- const item=[treatmentPrimary,...treatmentItems,['referencias','Evidencia científica']].find(x=>x[0]===id);
- if(!item)return treatmentHome();
- return pending(item[1],'treatment-home','Tratamiento',false);
-}
+function treatmentDetail(id){return treatmentHome();}
 function classificationDetail(id){
  const item=classificationItems.find(x=>x[0]===id);if(!item)return classification();
  const r=interpretEcho(clinicalContext);
@@ -459,7 +693,7 @@ function render(focus=false){
  const active=!focus&&app.contains(document.activeElement)?document.activeElement:null;
  const focusKey=active&&active.matches('button,input,select,summary')?JSON.stringify([active.tagName,[...active.attributes].filter(a=>a.name.startsWith('data-')||['name','value'].includes(a.name)).map(a=>[a.name,a.value]),active.tagName==='SUMMARY'?active.parentElement?.dataset.panel:null]):null;
  app.innerHTML='<a class="skip-link" href="#main-content">Saltar al contenido</a><main id="main-content" tabindex="-1">'+route()+'</main><footer class="footer">CaHReMe · Salud cardiorrenal-hepatometabólica · v'+BUILD+'</footer>';
- if(focus){document.getElementById('main-content').focus({preventScroll:true});window.scrollTo(0,0);return;}
+ if(focus){document.getElementById('main-content').focus({preventScroll:true});window.scrollTo(0,0);if(proposalMedicationId){const target=app.querySelector('[data-med-row="'+proposalMedicationId+'"] > summary');proposalMedicationId=null;if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}return;}
  restorePanels(app,state);
  if(focusKey){
   const candidate=[...app.querySelectorAll('button,input,select,summary')].find(e=>JSON.stringify([e.tagName,[...e.attributes].filter(a=>a.name.startsWith('data-')||['name','value'].includes(a.name)).map(a=>[a.name,a.value]),e.tagName==='SUMMARY'?e.parentElement?.dataset.panel:null])===focusKey);
@@ -467,7 +701,7 @@ function render(focus=false){
  }
  window.scrollTo(x,y);
 }
-function go(hash){if(location.hash==='#'+hash||(!hash&&!location.hash))render(true);else location.hash=hash;}
+function go(hash){if(!/^ic\/clasificacion(?:\/|$)/.test(hash))proposalReturn=false;if(location.hash==='#'+hash||(!hash&&!location.hash))render(true);else location.hash=hash;}
 app.addEventListener('click',event=>{const btn=event.target.closest('button[data-action]');if(!btn)return;switch(btn.dataset.action){case 'situation-edit':go('ic/clasificacion/situacion');break;case 'situation-result':go('ic/clasificacion/situacion/conclusion');break;
  case 'situation-select':{const key=btn.dataset.situationKey,value=btn.dataset.situationValue;const wasRecovered=!!btn.closest('.situation-recovered');clinicalContext=setSituation(clinicalContext,key,value);render();const d=document.querySelector('.situation-recovered');if(d&&!wasRecovered&&['perfusion','worsening'].includes(key)&&value!=='unknown')d.open=true;const target=document.querySelector('[data-situation-key="'+key+'"][data-situation-value="'+value+'"]');if(target)target.focus({preventScroll:true});break;}case 'phenotype-edit':go('ic/clasificacion/fenotipo');break;
  case 'phenotype-history':case 'phenotype-select':{
@@ -477,9 +711,9 @@ app.addEventListener('click',event=>{const btn=event.target.closest('button[data
  }case 'phenotype-result':{
  let valid=true;for(const field of document.querySelectorAll('[data-echo-input]')){const before=clinicalContext;clinicalContext=setEcho(clinicalContext,field.dataset.echoInput,field.value);const invalid=before===clinicalContext;field.setAttribute('aria-invalid',String(invalid));const err=field.closest('label').querySelector('.np-error');if(err)err.textContent=invalid?'Valor inválido':'';if(invalid)valid=false;}
  if(valid)go('ic/clasificacion/fenotipo/conclusion');else{const first=document.querySelector('[data-echo-input][aria-invalid="true"]');if(first){const details=first.closest('details');if(details)details.open=true;first.focus();}}break;
- }case 'stage-edit':go('ic/clasificacion/estadio');break;case 'stage-result':go('ic/clasificacion/estadio/conclusion');break;case 'stage-select':{clinicalContext=setStageAssessment(clinicalContext,btn.dataset.stageKey,btn.dataset.stageValue);render();const target=document.querySelector('[data-stage-key="'+btn.dataset.stageKey+'"][data-stage-value="'+btn.dataset.stageValue+'"]');if(target)target.focus({preventScroll:true});break;}case 'med-choice':{
+ }case 'stage-edit':go('ic/clasificacion/estadio');break;case 'stage-result':go('ic/clasificacion/estadio/conclusion');break;case 'stage-select':{clinicalContext=setStageAssessment(clinicalContext,btn.dataset.stageKey,btn.dataset.stageValue);render();const target=document.querySelector('[data-stage-key="'+btn.dataset.stageKey+'"][data-stage-value="'+btn.dataset.stageValue+'"]');if(target)target.focus({preventScroll:true});break;}case 'proposal-open-renal':{const panel=document.querySelector('[data-panel="proposal-renal-shared"]');if(panel){panel.open=true;panel.querySelector(':scope > summary')?.focus({preventScroll:true});panel.scrollIntoView({block:'start'});}break;}case 'proposal-classification':{const section=btn.dataset.section;if(['estadio','fenotipo','nyha','situacion','evolucion','conclusion'].includes(section)){proposalReturn=true;go('ic/clasificacion/'+section);}break;}case 'proposal-return':{proposalReturn=false;go('ic/tratamiento');break;}case 'unified-open':{if(['treatment-vitals','treatment-medication'].includes(btn.dataset.target))openTreatmentPanel(btn.dataset.target);break;}case 'unified-vitals-done':{const d=treatmentSafetyData(clinicalContext);const panel=document.querySelector('[data-panel="treatment-vitals"]');if(panel&&!d.missing.length&&d.labsConfirmed&&!d.pressureDiscordant)panel.open=false;else document.querySelector('[data-therapy-input][aria-invalid="true"]')?.focus();break;}case 'proposal-edit-medication':{openTreatmentPanel('treatment-medication',btn.dataset.medId);break;}case 'renal-stable':{clinicalContext=setRenalContext(clinicalContext,'stable',btn.dataset.renalValue);render();break;}case 'transition-choice':{clinicalContext=setArniTransitionField(clinicalContext,btn.dataset.transitionId,'noOverlap',btn.dataset.transitionValue);render();break;}case 'therapy-risk':{clinicalContext=setTherapyRisk(clinicalContext,btn.dataset.riskKey,btn.dataset.riskValue);render();break;}case 'med-choice':{
  const id=btn.dataset.medId,key=btn.dataset.medField,value=btn.dataset.medValue,wasComplete=medicationEntryComplete(medicationSummary(clinicalContext),id);
- clinicalContext=key==='quick-dose'?setMedicationQuickDose(clinicalContext,id,value):setMedicationField(clinicalContext,id,key,value);
+ clinicalContext=key==='quick-dose'?setMedicationQuickDose(clinicalContext,id,value):key==='absence-reason'?setAbsenceReason(clinicalContext,id,value):setMedicationField(clinicalContext,id,key,value);
  render();
  const panel=document.querySelector('[data-med-row="'+id+'"]');
  if(key==='quick-dose'){const custom=panel?.querySelector('[data-panel="med-custom-'+id+'"]');if(custom)custom.open=false;}
@@ -493,11 +727,7 @@ app.addEventListener('click',event=>{const btn=event.target.closest('button[data
  document.querySelectorAll('.med-accordion').forEach(e=>{e.open=e.dataset.medRow===id;});
  const panel=document.querySelector('[data-med-row="'+id+'"]');panel?.querySelector(':scope > summary')?.focus({preventScroll:true});panel?.scrollIntoView({block:'nearest'});
  break;
- }case 'med-remove':clinicalContext=deleteRecordedMedication(clinicalContext,btn.dataset.medId);render();break;case 'therapy-medication':go('ic/tratamiento/asistente/medicacion');break;case 'therapy-proposal':go(classificationSummary(clinicalContext).urgent?'ic/descompensada':'ic/tratamiento/asistente/propuesta');break;case 'therapy-first':go('ic/tratamiento/asistente');break;case 'therapy-next':{
- const inputs=[...document.querySelectorAll('[data-therapy-input]')];let valid=true;
- for(const field of inputs){const before=clinicalContext;clinicalContext=setTreatmentValue(clinicalContext,field.dataset.therapyInput,field.value);const invalid=before===clinicalContext;field.setAttribute('aria-invalid',String(invalid));const err=field.closest('label').querySelector('.therapy-error');if(err)err.textContent=invalid?'Valor inválido':'';if(invalid)valid=false;}
- const d=treatmentSafetyData(clinicalContext);refreshTherapySafety();if(d.urgent){go('ic/descompensada');break;}if(!valid){document.querySelector('[data-therapy-input][aria-invalid="true"]')?.focus();break;}if(d.pressureDiscordant){document.querySelector('[data-therapy-input="sbp"]')?.focus();break;}go('ic/tratamiento/asistente/medicacion');break;
- }case 'treatment-home':go('ic/tratamiento');break;case 'treatment-section':if([treatmentPrimary,...treatmentItems].some(x=>x[0]===btn.dataset.section))go('ic/tratamiento/'+btn.dataset.section);break;case 'treatment-evidence':go('ic/tratamiento/referencias');break;case 'classification-summary':go('ic/clasificacion/conclusion');break;case 'classification':go('ic/clasificacion');break;case 'classification-section':if(classificationItems.some(x=>x[0]===btn.dataset.section))go('ic/clasificacion/'+btn.dataset.section);break;case 'edit-echo':go('ic/diagnostico/ecocardiografia');break;case 'echo-select':{
+ }case 'med-remove':clinicalContext=deleteRecordedMedication(clinicalContext,btn.dataset.medId);render();break;case 'therapy-medication':openTreatmentPanel('treatment-medication');break;case 'therapy-proposal':case 'therapy-first':case 'therapy-next':go('ic/tratamiento');break;case 'treatment-home':go('ic/tratamiento');break;case 'treatment-section':if([treatmentPrimary,...treatmentItems].some(x=>x[0]===btn.dataset.section))go('ic/tratamiento/'+btn.dataset.section);break;case 'treatment-evidence':go('ic/tratamiento/referencias');break;case 'classification-summary':if(document.querySelector('.unified-treatment'))proposalReturn=true;go('ic/clasificacion/conclusion');break;case 'classification':go('ic/clasificacion');break;case 'classification-section':if(classificationItems.some(x=>x[0]===btn.dataset.section))go('ic/clasificacion/'+btn.dataset.section);break;case 'edit-echo':go('ic/diagnostico/ecocardiografia');break;case 'echo-select':{
  clinicalContext=setEcho(clinicalContext,btn.dataset.echoKey,btn.dataset.echoValue);
  const group=btn.closest('.np-segment');for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===btn));
  break;
@@ -528,7 +758,7 @@ app.addEventListener('click',event=>{const btn=event.target.closest('button[data
  if(section){section.open=true;const target=section.querySelector('summary');target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'auto'});}
  else{const target=document.querySelector('[data-review-all]');if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'auto'});}}
  break;
- }case 'open-urgent':{if(diagnosticNext(clinicalContext).kind==='urgent')go('ic/descompensada');break;}case 'continue-study':{const step=diagnosticNext(clinicalContext);if(step.kind!=='urgent')go('ic/diagnostico/pruebas');break;}case 'show-suspicion-result':{const target=document.getElementById('suspicion-conclusion');if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'auto'});}break;}case 'reset-context':if(confirm('¿Borrar la evaluación clínica de esta sesión?')){clinicalContext=createClinicalContext();render(true);}break;case 'home':go('');break;case 'ic':go('ic');break;case 'diagnosis':go('ic/diagnostico');break;case 'diagnostic-evidence':go('ic/diagnostico/referencias');break;case 'diagnostic-section':if(diagnosticItems.some(x=>x[0]===btn.dataset.section))go('ic/diagnostico/'+btn.dataset.section);break;case 'start':go('integral');break;case 'sources':go('sources');break;case 'open-pathology':go(btn.dataset.pathology==='ic'?'ic':'area/'+btn.dataset.pathology);break;case 'ic-section':if(all.some(x=>x[0]===btn.dataset.section))go('ic/'+btn.dataset.section);break;}});
+ }case 'open-urgent':{if(diagnosticNext(clinicalContext).kind==='urgent')go('ic/descompensada');break;}case 'continue-study':{const step=diagnosticNext(clinicalContext);if(step.kind!=='urgent')go('ic/diagnostico/pruebas');break;}case 'show-suspicion-result':{const target=document.getElementById('suspicion-conclusion');if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'auto'});}break;}case 'reset-context':if(confirm('¿Borrar la evaluación clínica de esta sesión?')){clinicalContext=createClinicalContext();proposalReturn=false;proposalMedicationId=null;render(true);}break;case 'home':go('');break;case 'ic':go('ic');break;case 'diagnosis':go('ic/diagnostico');break;case 'diagnostic-evidence':go('ic/diagnostico/referencias');break;case 'diagnostic-section':if(diagnosticItems.some(x=>x[0]===btn.dataset.section))go('ic/diagnostico/'+btn.dataset.section);break;case 'start':go('integral');break;case 'sources':go('sources');break;case 'open-pathology':go(btn.dataset.pathology==='ic'?'ic':'area/'+btn.dataset.pathology);break;case 'ic-section':if(all.some(x=>x[0]===btn.dataset.section))go('ic/'+btn.dataset.section);break;}});
 window.addEventListener('hashchange',()=>render(true));
 render();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
