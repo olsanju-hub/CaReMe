@@ -770,14 +770,15 @@ test('Congestión valorada con otro dato pendiente no vuelve a solicitar ausenci
  c=confirmMedicationReview(c,true);c=setSituation(c,'stable','unknown');p=treatmentProposal(c);assert.equal(p.status,'review');assert.ok(p.missingData.classification.some(x=>x.section==='situacion'));
 });
 
+const armSampleDate=offset=>{const d=new Date();d.setDate(d.getDate()-offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 test('ARM: referencia de eplerenona exige indicación, CrCl y control posterior a pauta',()=>{
  let c=proposalFixture(28);
- for(const [key,val] of [['egfrDate','2026-01-02'],['potassiumDate','2026-01-02'],['crcl','48'],['crclDate','2026-01-02'],['stable','yes']])c=setRenalContext(c,key,val);
+ for(const [key,val] of [['egfrDate',armSampleDate(7)],['potassiumDate',armSampleDate(7)],['crcl','48'],['crclDate',armSampleDate(7)],['stable','yes']])c=setRenalContext(c,key,val);
  c=confirmRenalContext(c,true);
- const row={id:'extra-1',drug:'Eplerenona',product:'Eplerenona STADA',indication:'hf',dose:'25',frequency:'24',tolerance:'well',doseDays:'400'};
+ const row={id:'extra-1',drug:'Eplerenona',product:'Eplerenona STADA',indication:'hf',dose:'25',frequency:'24',tolerance:'well',doseDays:'35'};
  assert.equal(armAdjustmentReference(row,c).status,'review');
  assert.match(armAdjustmentReference(row,c).detail,/25 mg\/día no estudiadas/);
- c=setRenalContext(c,'crcl','65');c=setRenalContext(c,'crclDate','2026-01-02');c=confirmRenalContext(c,true);
+ c=setRenalContext(c,'crcl','65');c=setRenalContext(c,'crclDate',armSampleDate(7));c=confirmRenalContext(c,true);
  assert.match(armAdjustmentReference(row,c).detail,/50 mg cada 24 h/);
  assert.equal(armAdjustmentReference({...row,doseDays:'28'},c).status,'review');
  assert.equal(armAdjustmentReference({...row,product:''},c).status,'missing');
@@ -786,9 +787,9 @@ test('ARM: referencia de eplerenona exige indicación, CrCl y control posterior 
 test('ARM: finerenona usa tabla y contexto específico, no ofrece aumento con datos ausentes',()=>{
  let c=proposalFixture(55);
  c=setTreatmentValue(c,'egfr','42');
- for(const [k,v] of [['egfrDate','2026-01-02'],['potassiumDate','2026-01-02'],['stable','yes']])c=setRenalContext(c,k,v);
+ for(const [k,v] of [['egfrDate',armSampleDate(7)],['potassiumDate',armSampleDate(7)],['stable','yes']])c=setRenalContext(c,k,v);
  c=confirmRenalContext(c,true);
- const row={id:'extra-1',drug:'Finerenona',product:'Kerendia',indication:'hf40',dose:'20',frequency:'24',tolerance:'well',doseDays:'400',priorEgfr:'60',priorEgfrDate:'2026-01-01',initialEgfr:'60'};
+ const row={id:'extra-1',drug:'Finerenona',product:'Kerendia',indication:'hf40',dose:'20',frequency:'24',tolerance:'well',doseDays:'35',priorEgfr:'60',priorEgfrDate:armSampleDate(14),initialEgfr:'60'};
  assert.equal(armAdjustmentReference({...row,priorEgfrDate:''},c).status,'missing');
  assert.ok(armAdjustmentReference({...row,initialEgfr:''},c).adjustment.fields.includes('initialEgfr'));
  assert.match(armAdjustmentReference(row,c).detail,/40 mg\/día/);
