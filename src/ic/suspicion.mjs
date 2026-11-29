@@ -1102,10 +1102,10 @@ export function medicationSafety(ctx){
   if(normalizeMedication(row.product)!==normalizeMedication(ref.product))continue;
   const indication=drug==='Espironolactona'&&row.indication==='hf'?'aldactone-hf':row.indication;
   const trend=renalTrendReference(row,ctx);
-  const advice=armPotassiumReference({drug,indication,potassium:d.values.potassium,dose:row.dose,frequency:row.frequency,confirmed:true,egfr:d.values.egfr,initialEgfr:mgNumber(row.initialEgfr),priorEgfr:trend.comparableFg?trend.previous:undefined,doseDays:mgNumber(row.doseDays)});
+  const advice=armPotassiumReference({drug,indication,potassium:d.values.potassium,dose:row.dose,frequency:row.frequency,confirmed:true,egfr:d.values.egfr,initialEgfr:mgNumber(row.initialEgfr),priorEgfr:trend.comparableFg?trend.previous:undefined,doseDays:NaN,creatinine:trend.creatinineReady?trend.values.creatinine:undefined});
   const cr=drug==='Eplerenona'?creatinineClearanceReference(row,ctx):null;
   if(cr?.status==='blocked'||cr?.status==='review')add('CRCL-'+row.id,cr.status==='blocked'?'red':'amber','Aclaramiento: '+drug,cr.detail,cr.source,[row.id]);
-  if(advice)add('ARM-REF-'+row.id,advice.kind==='interrupt'?(d.values.potassium>=6||d.values.egfr<15?'red':'amber'):d.values.potassium>=5.5?'amber':'blue','Referencia de ajuste: '+drug,advice.reference,advice.source,[row.id]);
+  if(advice&&(advice.kind==='interrupt'||d.values.potassium>=5.5||drug==='Finerenona'&&row.indication==='hf40'&&trend.comparableFg&&(trend.fgDrop>=40||mgNumber(row.dose)===40&&trend.fgDrop>30)))add('ARM-REF-'+row.id,advice.kind==='interrupt'&&(d.values.potassium>=6||d.values.egfr<15)?'red':'amber','Referencia de ajuste: '+drug,advice.reference,advice.source,[row.id]);
  }
  if(mra.length&&!d.labsConfirmed)add('MRA-LABS','blue','Confirmar función renal y potasio','Datos vigentes necesarios para valorar seguridad de ARM.',eplSource,ids(mra));
  if(mra.length&&(arni.length||ieca.length||ara.length))add('MRA-SRAA','blue','Monitorización renal y de potasio','La combinación de ARM con un inhibidor del SRAA puede ser indicada en IC; requiere seguimiento. No equivale a incompatibilidad.',eplSource,ids([...mra,...arni,...ieca,...ara]));
@@ -1152,7 +1152,7 @@ export function betaBlockerReferenceStep(m){
 }
 // A bounded reference table, not a patient-specific order. Explicit indication is required.
 // Missing longitudinal data must never generate a positive escalation decision.
-export function armPotassiumReference({drug,indication,potassium,dose,frequency,confirmed,egfr,initialEgfr,priorEgfr,doseDays}={}){
+export function armPotassiumReference({drug,indication,potassium,dose,frequency,confirmed,egfr,initialEgfr,priorEgfr,doseDays,creatinine}={}){
  if(!confirmed||!Number.isFinite(potassium)||potassium<0)return null;
  const n=mgNumber(dose);
  if(drug==='Eplerenona'&&indication==='hf'){
@@ -1192,8 +1192,61 @@ export function armPotassiumReference({drug,indication,potassium,dose,frequency,
   }
   return review('Dosis objetivo de referencia registrada; comprobar tolerancia, TFGe y K; no aumentar automáticamente.');
  }
- if(drug==='Espironolactona'&&indication==='aldactone-hf'&&potassium>5)return {kind:'review',reference:'Ficha Aldactone 4.4: interrupción temporal o definitiva por K >5. Contrastar la presentación y la discrepancia con S8 ESC.',source:refDrug(drug)};
+ if(drug==='Espironolactona'&&indication==='aldactone-hf'&&(potassium>5||Number.isFinite(creatinine)&&creatinine>4))return {kind:'interrupt',reference:'Aldactone 4.4: criterio de interrupción por K >5 mmol/L o creatinina >4 mg/dL. Confirmar presentación y analítica, valorar causas y resolver clínicamente. No ejecutar retirada ni reinicio automático.',source:refDrug(drug)};
  return null;
+}
+// CIMA 76182, 1211616012 and 39059. Reference for an ACTIVE regimen.
+// A table-based reference does not certify indication, interaction safety or eligibility.
+// Clinical changes and reintroduction after actual interruption are not executed here.
+export function armAdjustmentReference(row,ctx){
+ const drug=row?.drug,ref=HF_TITRATION_REFERENCE[drug];
+ if(!['Eplerenona','Finerenona','Espironolactona'].includes(drug))return null;
+ const d=treatmentSafetyData(ctx),r=d.profile,renal=renalTrendReference(row,ctx),n=mgNumber(row.dose),days=mgNumber(row.doseDays),k=d.values.potassium,fg=d.values.egfr;
+ const fields=[],needsCrcl=drug==='Eplerenona',needsCreatinine=drug==='Espironolactona',needsTrend=drug==='Finerenona';
+ const make=(status,label,detail)=>({status,label,detail,source:ref.source,checks:ref.checks,needsCrcl,needsCreatinine,needsTrend,adjustment:{id:row.id,fields:[...fields],referenceProduct:ref.product,minDays:28}});
+ if(normalizeMedication(row.product)!==normalizeMedication(ref.product))fields.push('product');
+ const indicationOK=drug==='Finerenona'?['hf40','ckd-dm2'].includes(row.indication):row.indication==='hf';
+ if(!indicationOK)fields.push('indication');
+ if(fields.length)return make('missing','Comprobar presentación e indicación','Completar los datos de esta pauta para seleccionar la ficha y tabla aplicables. No interpretar los límites de una indicación como los de otra.');
+ if(!d.labsConfirmed)return make('missing','Confirmar analítica','Se necesitan FG y K vigentes para valorar la pauta actual.');
+ const args={drug,indication:drug==='Espironolactona'?'aldactone-hf':row.indication,potassium:k,dose:row.dose,frequency:row.frequency,confirmed:true,egfr:fg,initialEgfr:mgNumber(row.initialEgfr),priorEgfr:renal.comparableFg?renal.previous:undefined,doseDays:days,creatinine:renal.creatinineReady?renal.values.creatinine:undefined};
+ const table=armPotassiumReference(args);
+ if(table?.kind==='interrupt')return make('interrupt','Criterio de interrupción',table.reference);
+ if(drug==='Eplerenona'&&k>=5.5||drug==='Finerenona'&&k>=5.5&&row.indication==='hf40')return make('review','Revisar reducción',table?.reference||'Comprobar pauta actual.');
+ if(!renal.coreReady||needsCrcl&&!renal.crclReady||needsCreatinine&&!renal.creatinineReady)return make('missing','Completar analítica compartida','Verificar fechas de extracción, estabilidad renal y '+(needsCrcl?'aclaramiento de creatinina en mL/min':needsCreatinine?'creatinina sérica':'FG y K')+'.');
+ if(drug==='Eplerenona'){
+  if(fg<30||renal.crcl<30)return make('blocked','Límite renal de ficha','Revisión de la contraindicación renal; no aumentar.');
+  if(!(r.nyha==='II'&&r.ef!==null&&r.ef<=30))return make('review','Comprobar indicación','La indicación crónica de esta presentación exige NYHA II y FEVI ≤30%. La indicación posinfarto es distinta y no se presume; revisar la historia e indicación antes de cualquier escalado.');
+  const next={'25/48':'25 mg cada 24 h','25/24':'50 mg cada 24 h'}[n+'/'+row.frequency];
+  if(k>=5)return make('reference','Mantenimiento por criterio de K',table.reference+' No certifica tolerancia ni seguridad global.');
+  if(!next)return make('review','Revisar dosis actual','No hay escalón superior automatizado para esta pauta; comprobar dosis máxima tolerada y límites de ficha.');
+  if(next.startsWith('50')&&renal.crcl<50)return make('review','Límite por aclaramiento','Dosis superiores a 25 mg/día no estudiadas con CrCl <50; no ofrecer aumento.');
+  if(row.tolerance==='unknown')fields.push('tolerance');
+  if(!Number.isFinite(days)||days<28)fields.push('doseDays');
+  if(fields.length)return make('missing','Completar contexto de ajuste','Antes de valorar un incremento, comprobar tolerancia y duración de la pauta.');
+  if(row.tolerance!=='well'||days-Math.max(renal.days.egfr,renal.days.potassium)<28)return make('review','Revisar tolerancia y control','Comprobar tolerancia y analítica tras el intervalo de referencia de cuatro semanas. No aumentar por el mero transcurso del tiempo.');
+  return make('reference','Escalón de referencia',next+' según tabla 1 y datos registrados. Verificar contraindicaciones e interacciones, incluida limitación con inhibidores CYP3A4, y necesidad clínica. No es una orden de cambio.');
+ }
+ if(drug==='Finerenona'){
+  if(row.indication==='hf40'&&(!r.clinicalHF||r.ef===null||r.ef<40||!['II','III','IV'].includes(r.nyha)))return make('review','Comprobar indicación','Verificar IC crónica sintomática con FEVI ≥40% o una indicación distinta. No aplicar automáticamente la tabla de IC.');
+  if(!renal.comparableFg)return make('missing','Completar evolución renal','Registrar FG anterior y fecha de extracción para aplicar la tabla de ajuste. No deducir estabilidad de un valor aislado.');
+  if(table&&renal.fgDrop>=40&&row.indication==='hf40'||table&&row.indication==='hf40'&&n===40&&renal.fgDrop>30)return make('review','Revisar deterioro renal',table.reference);
+  const favorable=row.indication==='hf40'?k<5:k<=4.8;
+  const mayIncrease=favorable&&row.frequency==='24'&&(n===10||row.indication==='hf40'&&n===20);
+  if(!mayIncrease||renal.fgDrop>30)return make('reference','Revisar mantenimiento y seguridad',table?.reference||'Comprobar pauta e indicación.');
+  if(row.indication==='hf40'&&n===20&&(!Number.isFinite(mgNumber(row.initialEgfr))||mgNumber(row.initialEgfr)<25))fields.push('initialEgfr');
+  if(row.indication==='hf40'&&n===20&&Number.isFinite(mgNumber(row.initialEgfr))&&mgNumber(row.initialEgfr)>=25&&mgNumber(row.initialEgfr)<60)return make('reference','Objetivo renal de referencia',table.reference);
+  if(row.tolerance==='unknown')fields.push('tolerance');
+  if(!Number.isFinite(days)||days<28)fields.push('doseDays');
+  if(fields.length)return make('missing','Completar contexto de ajuste','Comprobar los requisitos específicos de la pauta para aplicar su tabla.');
+  if(row.tolerance!=='well'||days-Math.max(renal.days.egfr,renal.days.potassium)<28)return make('review','Revisar tolerancia y control','Confirmar tolerancia y control de FG/K a las cuatro semanas del inicio, reinicio o ajuste.');
+  if(fg<25)return make('review','Función renal reducida','La continuación puede ser posible con FG ≥15; la decisión de intensificar con FG <25 exige valoración individual.');
+  return make('reference','Escalón de referencia',table.reference);
+ }
+ // Aldactone: do not infer a renal category from the eGFR alone or resolve
+ // the conflict between sections 4.2 and 4.3 by automating escalation.
+ if(!['III','IV'].includes(r.nyha))return make('review','Comprobar indicación','La ficha Aldactone para IC grave se refiere a NYHA III–IV y desaconseja NYHA I–II. Revisar la presentación e indicación real.');
+ return make('review','Revisar pauta y tolerancia','Ficha Aldactone: referencia de 25 mg/día; 50 mg/día si clínicamente indicado y tolerado, o 25 mg en días alternos si intolerancia. Verificar creatinina, potasio, categoría renal y discrepancia de los apartados 4.2/4.3. No calcular un aumento automáticamente.');
 }
 // ESC 2026 S4/S5. Maintenance only, not initiation or a prescription.
 // Exact 30% decline is outside the stated <30% acceptable range; review,
@@ -1403,8 +1456,8 @@ export function treatmentProposal(ctx){
   const view={section:({start:'complete',titrate:'optimize',switch:'optimize',reduce:'optimize',stop:'optimize',restart:'complete',maintain:'maintain',follow:'follow'})[kind]||'review',...presentation};
   if(view.medicationId&&!view.transition){
    const row=m.active.find(x=>x.id===view.medicationId);
-   if(row&&['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Eplerenona','Finerenona'].includes(row.drug)){
-    view.renalContext={id:row.id,trend:renalTrendReference(row,ctx),needsCrcl:['Enalapril','Ramipril','Eplerenona'].includes(row.drug),needsTrend:['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Finerenona'].includes(row.drug),needsCreatinine:['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán'].includes(row.drug)};
+   if(row&&['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Eplerenona','Finerenona','Espironolactona'].includes(row.drug)){
+    view.renalContext={id:row.id,trend:renalTrendReference(row,ctx),needsCrcl:['Enalapril','Ramipril','Eplerenona'].includes(row.drug),needsTrend:['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Finerenona'].includes(row.drug),needsCreatinine:['Enalapril','Ramipril','Candesartán','Valsartán','Sacubitrilo/valsartán','Espironolactona'].includes(row.drug)};
    }
   }
   const screening=candidate?candidateRiskScreen(ctx,candidate):null;
@@ -1515,12 +1568,12 @@ export function treatmentProposal(ctx){
   if(canStart('mra')){
    if(egfr>=30&&potassium<5)push('review','Valorar ARM esteroideo: verificar indicación','La elección y la dosis inicial quedan pendientes de comprobar la indicación específica de la presentación, el fenotipo y la clase funcional.','Aldactone: indicación de IC grave NYHA III–IV y cautelas específicas; Eplerenona STADA: criterios específicos de FEVI, NYHA o infarto reciente. No extrapolar automáticamente entre fichas; revisar creatinina, aclaramiento, potasio e interacciones.','https://cima.aemps.es/cima/dochtml/ft/39059/FT_39059.html',null,{section:'complete',label:'Comprobar indicación y seguridad'});
    else push('review','ARM: revisar seguridad','No se propone inicio con FG <30 o potasio ≥5 mmol/L en este prototipo.','Valorar alternativas y control analítico.',refDrug('Espironolactona'),null,{section:'complete',label:'Revisar elegibilidad'});
-  }else if(arm)push('review','Revisar '+arm.drug,arm.drug==='Eplerenona'?creatinineClearanceReference(arm,ctx).detail:'Comprobar dosis según indicación, función renal y potasio.','No titular ARM sin datos de función renal previa y revisión de los límites específicos de su ficha técnica. '+(HF_TITRATION_REFERENCE[arm.drug]?.checks||''),refDrug(arm.drug),null,{section:'optimize',medicationId:arm.id,label:'Revisar indicación y seguridad'});
+  }
  }else if(mid&&symptomatic){
   if(canStart('raas')||arni)push('review','FEVI 41–49 %: revisar tratamiento SRAA','ESC 2026, tabla de recomendaciones 5: IECA o ARNI en IC-FEr sintomática, clase I A; valorar transición a ARNI si procede, clase I B1.','La guía reconoce ausencia de grandes ensayos exclusivos en FEVI 41–49 %. Verificar indicación de la presentación y elegibilidad; la selección de dosis para este tramo sigue pendiente de auditoría.',HF_GUIDE,null,{section:arni?'optimize':'complete',medicationId:arni?.id,label:'Revisar indicación y seguridad'});
   if(canStart('bb')||bb)push('review','FEVI 41–49 %: revisar betabloqueante','ESC 2026 recomienda betabloqueantes en IC-FEr sintomática estable, clase I A, con la cautela de evidencia específica limitada en este tramo.','Revisar ritmo, frecuencia, tolerancia y ficha técnica. No extrapolar automáticamente una pauta no auditada.',HF_GUIDE,null,{section:bb?'optimize':'complete',medicationId:bb?.id,label:'Revisar indicación y seguridad'});
   if(canStart('mra'))push('review','FEVI 41–49 %: valorar ARM esteroideo','ESC 2026 recomienda ARM en IC sintomática con independencia de FEVI (clase I A); en IC-FEr especifica ARM esteroideo.','Verificar indicación de la presentación, FG, K y tolerancia. La indicación autorizada de finerenona desde FEVI ≥40 % es un dato regulatorio distinto de la recomendación ESC por fenotipo.',HF_GUIDE,null,{section:'complete',label:'Revisar indicación y seguridad'});
-  else if(arm)push('review','Revisar ARM registrado','Comprobar concordancia entre fenotipo, indicación de la presentación y función renal.','No sustituir automáticamente ni asociar ARM.',refDrug(arm.drug),null,{section:'optimize',medicationId:arm.id,label:'Revisar indicación y seguridad'});
+
  }
  if(preserved&&symptomatic&&canStart('mra')){
   push('review','IC-FEp: revisar elección de ARM','ESC 2026 recomienda ARM esteroideo o no esteroideo en IC-FEp sintomática, clase I A.','Individualizar según evidencia por molécula, indicación regulatoria, función renal y potasio; no asociar dos ARM.',HF_GUIDE,null,{section:'complete',label:'Revisar elección de ARM'});
@@ -1528,7 +1581,11 @@ export function treatmentProposal(ctx){
   else push('review','Finerenona: revisar elegibilidad','No se propone inicio con FG <25 o K >5.','Revisar evolución renal y potasio.',refDrug('Finerenona'),null,{section:'complete',label:'Revisar elegibilidad'});
  }
  if(preserved&&symptomatic&&canStart('raas'))push('review','IC-FEp: valorar IECA, ARA-II o ARNI','ESC 2026 permite considerar inhibición SRAA en IC-FEp sintomática para reducir ingresos por IC (IIb C).','No equiparar a recomendación clase I; revisar comorbilidades, indicación autorizada y tolerancia. Selección de dosis pendiente de auditoría.',HF_GUIDE,null,{section:'complete',label:'Valorar indicación'});
- if(preserved&&arm)push('review','Revisar ARM registrado','No asociar finerenona a espironolactona o eplerenona.','Si se valora un cambio, revisar indicación, FG previo, potasio e interacciones; no aplicar sustitución automática.',refDrug(arm.drug),null,{section:'optimize',medicationId:arm.id,label:'Revisar indicación y seguridad'});
+ if(arm){
+  const review=armAdjustmentReference(arm,ctx);
+  if(review)push('review','Revisar '+arm.drug,review.detail,review.checks,review.source,null,{section:'optimize',medicationId:arm.id,label:review.label,showDetail:true,adjustment:review.adjustment});
+  else push('review','Revisar ARM registrado','Verificar principio activo, indicación y pauta. No asociar ARM ni sustituir automáticamente.','Consultar la ficha de la presentación real.',HF_GUIDE,null,{section:'optimize',medicationId:arm.id,label:'Revisar indicación y seguridad'});
+ }
  if(symptomatic&&!historical&&canStart('sglt2')){
   const eligible=['Dapagliflozina','Empagliflozina'].filter(drug=>egfr>=HF_TITRATION_REFERENCE[drug].minInitiationEgfr);
   for(const drug of eligible){
