@@ -10,7 +10,7 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.107/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.108/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
@@ -20,6 +20,13 @@ try{
    assert.equal(await page.locator('[data-therapy-input]').count(),5);
    assert.equal(await page.locator('[data-therapy-confirm]').isDisabled(),true);
    assert.equal(await page.locator('[data-panel="treatment-vitals"]').evaluate(e=>e.open),true);
+   const generate=page.locator('[data-action="generate-proposal"]');
+   assert.equal(await generate.isVisible(),true);assert.equal(await page.locator('.proposal-action').count(),0);
+   assert.equal(await page.locator('#unified-proposal').innerText(),'');
+   await generate.click();
+   assert.equal(await page.locator('[data-panel="treatment-vitals"]').evaluate(e=>e.open),true);
+   await page.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).waitFor();
+   assert.equal(await page.locator('.proposal-action').count(),0);
    for(const [k,v] of [['sbp','120'],['dbp','75'],['hr','68'],['egfr','48'],['potassium','4,5']]){await page.locator('[data-therapy-input="'+k+'"]').fill(v);}
    await page.locator('[data-therapy-confirm]').check();
    const vitals=page.locator('[data-panel="treatment-vitals"]');
@@ -351,6 +358,11 @@ try{
     for(const [k,v] of [['sbp','118'],['dbp','72'],['hr','76'],['egfr','65'],['potassium','4,3']])await nyp.locator('[data-therapy-input="'+k+'"]').fill(v);
     await nyp.locator('[data-therapy-confirm]').check();
     await nyp.locator('[data-med-confirm]').check();
+    // Complete data alone do not open the therapeutic result for the first time.
+    assert.equal(await nyp.locator('.proposal-action').count(),0);
+    assert.equal(await nyp.locator('#unified-proposal').innerText(),'');
+    await nyp.locator('[data-action="generate-proposal"]').click();
+    assert.ok(await nyp.locator('.proposal-action').count()>0);
     assert.equal(await nyp.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).count(),0);
     assert.equal(await nyp.evaluate(()=>location.hash),'#ic/tratamiento');
     await nyp.screenshot({path:'qa-results/'+name+'-inline-proposal.png',fullPage:true});

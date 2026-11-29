@@ -31,3 +31,5 @@ test('Lista de medicación agrupada por familias educativas',()=>{assert.match(a
 test('Registro de medicación con frecuencias específicas y alertas acotadas',()=>{assert.match(app,/medicationFrequencyOptions\(m\)/);assert.match(app,/function medicationSafetyView\(/);assert.match(app,/id="med-safety"/);});
 
 test('Propuesta educativa usa motor puro con bloqueos y justificación',()=>{assert.match(app,/function unifiedTreatment\(/);assert.match(app,/treatmentProposal\(clinicalContext\)/);assert.match(app,/Requisitos y fuente/);assert.match(app,/Revisión necesaria antes de proponer cambios/);});
+
+test('Tratamiento: botón explícito, propuesta reactiva y prioridad urgente independiente',()=>{assert.match(app,/data-action="generate-proposal"/);assert.match(app,/case 'generate-proposal':generateTreatmentProposal\(\)/);assert.match(app,/proposalRequested=true;\s*refreshUnifiedTreatment\(\)/);assert.match(app,/p.status!=='urgent'&&!proposalRequested/);assert.match(app,/proposalRequested=false;render\(true\)/);assert.match(app,/replace\('unified-urgent',p.status==='urgent'\?unifiedBlockers/);});

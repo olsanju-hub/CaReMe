@@ -1261,3 +1261,8 @@ body:has(.pearl-home) #app {
 #app:has(.pearl-home) > main{min-width:0;flex-direction:column;}
 #app .pearl-home{min-width:0;}
 .inner-nav .ic-back[data-action="proposal-return"]{white-space:nowrap;}
+
+/* v0.108: explicit entry to the therapeutic result, no additional screen. */
+.unified-treatment .unified-generate{width:100%;margin:8px 0 4px;min-height:48px;line-height:1.35;}
+.unified-treatment #unified-proposal:empty{display:none;}
+.unified-treatment #unified-proposal,.unified-treatment #unified-blockers,.unified-treatment #unified-urgent{scroll-margin-top:12px;}
