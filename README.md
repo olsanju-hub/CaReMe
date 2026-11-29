@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 29/11/2026. Punto de reanudación: IC → Tratamiento, v0.108 integrada en la rama publicada. Botón Generar propuesta terapéutica. El titular ordena trabajar directamente en la aplicación habitual, sin utilizar un entorno separado de pruebas.**
+**Actualizado: 29/11/2026. Punto de reanudación: IC → Tratamiento, v0.109. Corregida propuesta para congestión clínicamente valorada; confirmar navegador y continuar ajustes específicos. Trabajo directo en aplicación publicada.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,13 +11,13 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz | v0.108 (generación explícita de propuesta) |
+| Versión de interfaz | v0.109 (propuesta diferenciada para congestión) |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `feat/prototipo-interfaz` (publicación habitual); sincronizar `main`. Rama `audit/ic-validacion-clinica` conservada únicamente como historial. |
 | Integración | [PR #12](https://github.com/olsanju-hub/CaReMe/pull/12) fusionada en rama publicada (`6aa93a693a9b2d4b402d7da75affcd81679c7bb8`); [PR #4](https://github.com/olsanju-hub/CaReMe/pull/4) fusionada en main (`590dc188486da8c18734159c2546dccab03c9805`); [PR #13](https://github.com/olsanju-hub/CaReMe/pull/13) fusionada en rama publicada (`f94a132e055acccab8e6bf51531dc297ce8fb444`) |
 | Último corte de código verificado íntegramente (CI) | `24cf7365f8628f5ecd3a9967808eb0767233a15f` (v0.108; Node 125/125 y Chromium/WebKit success) |
-| Corte v0.108 implementado | `8f0ca6c7e87b17139789a93ac15f0a62d7abc35d` (CI nativo 125/125 y navegador superados) |
-| Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); rama publicada contiene v0.108. Servido HTTP de Pages pendiente de comprobación externa |
+| Corte v0.109 implementado | `0d6c4a692654dd5d98a1fa79c119809fb0d5cc0d` (CI nativo 127/127 y Pages superados; navegador pendiente) |
+| Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); rama publicada contiene v0.109. [Despliegue Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/46254380774); servido HTTP aún no comprobado |
 | Entorno independiente histórico (no utilizar para nuevos cambios) | [CaHReMe v0.108](https://cahreme-pruebas-lhze45mmo-olsanju-hubs-projects.vercel.app), Vercel READY, commit `24cf7365f8628f5ecd3a9967808eb0767233a15f`. Acceso protegido. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
 
@@ -92,7 +92,7 @@ La v0.102 superó CI nativo y Chromium/WebKit. En v0.103 se añade, solo dentro 
 
 ### Siguiente intervención, en orden
 
-1. v0.108: CI nativo y Chromium/WebKit superados; PR #13 fusionada. Confirmar la versión servida en el enlace habitual y continuar directamente allí.
+1. v0.109: corregida congestión confirmada como estado distinto de datos pendientes. CI nativo 127/127 y Pages superados. Confirmar navegador y verificar la propuesta desde la aplicación habitual.
 2. Continuar los ajustes, interrupciones y reintroducciones específicas por fármaco, reutilizando el nuevo contexto renal. Priorizar ARM (eplerenona/finerenona/espironolactona según presentación e indicación) y después iSGLT2 y diuréticos; no convertir referencia inicial ni límite de ficha en decisión automática. Completar captura pertinente de basal de finerenona y criterios de reinicio. No crear un formulario general.
 3. Revisar la interfaz y el resultado individualizado con casos ficticios representativos, mantener el diseño aprobado. La planificación temporal de transición a ARNI ya está implementada; falta completar la elección individualizada de dosis y demás criterios de elegibilidad cuando se disponga de fuentes y datos suficientes.
 4. Verificar escenarios positivos, negativos, límites, privacidad y regresiones. Actualizar README y registro clínico técnico. Cerrar el asistente funcional solo al satisfacer criterios de aceptación; no confundirlo con autorización de uso clínico.
@@ -197,6 +197,7 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 | 29/11/2026 · 19 | Titular autoriza trasladar los cambios aprobados de pruebas a la aplicación principal. v0.107 con check y navegador success (46182893637 / 46182893694); se prepara integración de PR #12 y actualización de main. Se mantiene prototipo educativo, sin datos reales ni certificación clínica. | PR #12 fusionada (6aa93a69), PR #4 fusionada (590dc188); código v0.107 idéntico en las tres ramas (blob app 0d59c460). Verificación del corte previo superada; publicación HTTP no verificable desde herramienta web. Conservar pruebas y trazabilidad |
 | 29/11/2026 · 20 | Titular aprueba botón Generar propuesta terapéutica debajo de medicación. Primera propuesta solo al pulsarlo; después se recalcula al modificar datos. Abre panel de constantes o pauta pendiente y dirige a clasificación si procede. Alertas urgentes siempre activas, sin esperar al botón; estado de visualización solo en memoria y se reinicia al borrar el caso. Motor clínico intacto. | v0.108: UI 9ec8966a, CSS d57313e4, QA 869d6ba7, test af51bb01, shell 8f0ca6c7. Ramas sincronizadas sin perder cambios en `24cf7365`; [CI nativo 125/125](https://github.com/olsanju-hub/CaReMe/actions/runs/46243164514), [navegador success](https://github.com/olsanju-hub/CaReMe/actions/runs/46243164564). Vercel READY dpl_5te4i7dgdLBPw4ABWmGFRQAzBzRW. PR #13 fusionada tras CI nativo y navegador success |
 | 29/11/2026 · 21 | El titular sustituye el flujo de pruebas por cambios directos en la aplicación principal. v0.108 integrada en la rama publicada; sincronizar main. Conservar comprobaciones automáticas y registro; no usar entorno de pruebas para nuevos desarrollos. | PR #13 fusionada f94a132e; CI 125/125 y navegador success. HTTP de Pages por confirmar |
+| 29/11/2026 · 22 | El titular detecta bucle de revisión aun con congestión y estabilidad confirmadas y analítica vigente. v0.109 distingue situación congestiva valorada de datos ausentes; propuesta de revisión de descongestión y seguimiento cuando no hay otros bloqueos; no intensificación crónica ni prescripción automática. Panel renal retraíble con Listo. | Motor 02666c4f; UI 0f891a96; tests 2ed8d27a/d8c549ca; shell 0d6c4a69. [127/127 y sintaxis](https://github.com/olsanju-hub/CaReMe/actions/runs/46254380813), [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/46254380774), [navegador pendiente](https://github.com/olsanju-hub/CaReMe/actions/runs/46254380790). Registro clínico 44c4ffb9 |
 
 ## 9. Protocolo de actualización y relevo de chat
 
@@ -209,4 +210,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.108. No utilizar el entorno separado de pruebas ni recrear el asistente por pasos. Tratamiento es una única pantalla con botón de generación. Continuar ajustes, interrupciones y reintroducciones de ARM y restantes familias con contexto compartido. Mantener comprobaciones técnicas, validación clínica independiente pendiente y alcance educativo. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.109. Confirmar resultado de navegador de congestión y comprobar versión servida en enlace habitual. No pedir ausencia de congestión para resolver un dato ya valorado; conservar prioridad de seguridad. No utilizar el entorno separado de pruebas ni recrear el asistente por pasos. Tratamiento es una única pantalla con botón de generación. Continuar ajustes, interrupciones y reintroducciones de ARM y restantes familias con contexto compartido. Mantener comprobaciones técnicas, validación clínica independiente pendiente y alcance educativo. Actualizar README al finalizar cada bloque.
