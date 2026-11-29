@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 29/11/2026. Punto de reanudación: IC → Tratamiento, pantalla única v0.107. CI integral superado; titular autoriza integrar cambios aprobados en la rama publicada y main. Continuar ajustes farmacológicos en la rama de pruebas.**
+**Actualizado: 29/11/2026. Punto de reanudación: IC → Tratamiento, v0.108 en pruebas. Botón Generar propuesta terapéutica debajo de medicación; confirmar CI antes de integrar.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,12 +11,12 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz en rama de trabajo | v0.107 (Tratamiento unificado, retorno en cabecera) |
+| Versión de interfaz en rama de trabajo | v0.108 (generación explícita de propuesta) |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `audit/ic-validacion-clinica` |
 | Integración | [PR #12](https://github.com/olsanju-hub/CaReMe/pull/12) fusionada en rama publicada (`6aa93a693a9b2d4b402d7da75affcd81679c7bb8`); [PR #4](https://github.com/olsanju-hub/CaReMe/pull/4) fusionada en main (`590dc188486da8c18734159c2546dccab03c9805`) |
 | Último corte de código verificado íntegramente (CI) | `0ce4275d6f9622cfac2f4286effe3c9ade31b811` (v0.107; check y navegador success) |
-| Corte v0.107 implementado | `a92b6e3ffa2df5506304b92a458e8d4c8911dca3` (check nativo 124/124 y navegador superados) |
+| Corte v0.108 implementado | `8f0ca6c7e87b17139789a93ac15f0a62d7abc35d` (CI pendiente) |
 | Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); rama publicada ya contiene v0.107. Servido HTTP de Pages pendiente de comprobación externa |
 | Entorno independiente de pruebas | [CaHReMe v0.107 (alias de rama)](https://cahreme-pruebas-git-audit-ic-valid-592921-olsanju-hubs-projects.vercel.app), Vercel READY, commit `9f8449d5f5b87c3af729fd8eb63ebaf3bf380d95`. Acceso protegido. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
@@ -90,7 +90,7 @@ La v0.102 superó CI nativo y Chromium/WebKit. En v0.103 se añade, solo dentro 
 
 ### Siguiente intervención, en orden
 
-1. Confirmar CI nativo y Chromium/WebKit de v0.107 y comprobar la corrección del ancho de clasificación desde Tratamiento en iPhone. v0.106 superó ambos checks, pero el titular encontró un defecto visual no cubierto por esas pruebas.
+1. Confirmar CI nativo y Chromium/WebKit de v0.108: generación explícita, campos pendientes, actualización posterior y alertas urgentes independientes. Integrar tras comprobar el corte; verificar publicación HTTP.
 2. Continuar los ajustes, interrupciones y reintroducciones específicas por fármaco, reutilizando el nuevo contexto renal. Priorizar ARM (eplerenona/finerenona/espironolactona según presentación e indicación) y después iSGLT2 y diuréticos; no convertir referencia inicial ni límite de ficha en decisión automática. Completar captura pertinente de basal de finerenona y criterios de reinicio. No crear un formulario general.
 3. Revisar la interfaz y el resultado individualizado con casos ficticios representativos, mantener el diseño aprobado. La planificación temporal de transición a ARNI ya está implementada; falta completar la elección individualizada de dosis y demás criterios de elegibilidad cuando se disponga de fuentes y datos suficientes.
 4. Verificar escenarios positivos, negativos, límites, privacidad y regresiones. Actualizar README y registro clínico técnico. Cerrar el asistente funcional solo al satisfacer criterios de aceptación; no confundirlo con autorización de uso clínico.
@@ -193,6 +193,7 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 | 28/11/2026 · 17 | Titular aprueba Tratamiento en pantalla única. v0.106 elimina portada de consulta y pasos 1–3; reutiliza contexto clínico, motor, registro, avisos y requisitos. Actualización reactiva; un solo editor por dato; rutas antiguas compatibles. | UI ab1f4299, CSS 5b36c575, shell 06ce5142/687b5d62, tests 02858666/6fc48d21. CI 46181939452 success 124/124; navegador 46181939464 pendiente. Vercel READY dpl_FAmewbWvur5KmokeTtPND9xaQTpR; alias de rama actualizado |
 | 28/11/2026 · 18 | Captura del titular v0.106: botón de retorno externo al contenedor ocupaba una columna lateral y comprimía estadio. v0.107 integra retorno en cabecera, evita disposición horizontal y conserva ancho máximo de escritorio. Los resultados no urgentes vuelven a Tratamiento cuando es el origen; circuito urgente sin cambios. | UI 368aa694; CSS 9d45f19f/5c6e3f58; QA b28b42c1/a92b6e3f; shell 31d7ad8b/7f632048. Prueba específica de ancho y retorno añadida; CI 46182834425 success 124/124; navegador 46182834504 pendiente. Vercel READY dpl_C9aw7A6EE7ZAmY5myxBbbHbMHvL2, commit 9f8449d5 |
 | 29/11/2026 · 19 | Titular autoriza trasladar los cambios aprobados de pruebas a la aplicación principal. v0.107 con check y navegador success (46182893637 / 46182893694); se prepara integración de PR #12 y actualización de main. Se mantiene prototipo educativo, sin datos reales ni certificación clínica. | PR #12 fusionada (6aa93a69), PR #4 fusionada (590dc188); código v0.107 idéntico en las tres ramas (blob app 0d59c460). Verificación del corte previo superada; publicación HTTP no verificable desde herramienta web. Conservar pruebas y trazabilidad |
+| 29/11/2026 · 20 | Titular aprueba botón Generar propuesta terapéutica debajo de medicación. Primera propuesta solo al pulsarlo; después se recalcula al modificar datos. Abre panel de constantes o pauta pendiente y dirige a clasificación si procede. Alertas urgentes siempre activas, sin esperar al botón; estado de visualización solo en memoria y se reinicia al borrar el caso. Motor clínico intacto. | v0.108: UI 9ec8966a, CSS d57313e4, QA 869d6ba7, test af51bb01, shell 8f0ca6c7. CI pendiente; principal sigue v0.107 hasta comprobar resultados |
 
 ## 9. Protocolo de actualización y relevo de chat
 
@@ -205,4 +206,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** continuar en `audit/ic-validacion-clinica` sobre v0.107. Tratamiento es una única pantalla, no recrear el asistente por pasos. CI v0.107 superado y fusión confirmada; comprobar versión servida en Pages y continuar ajustes, interrupciones/reintroducciones de ARM y restantes familias, usando contexto compartido. No tocar otras pantallas aprobadas. Integrar exclusivamente cortes funcionales aprobados y con CI superado a la rama publicada y main, manteniendo el alcance educativo. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** continuar en `audit/ic-validacion-clinica` sobre v0.108. Tratamiento es una única pantalla con botón de generación, no recrear el asistente por pasos. Confirmar CI v0.108 e integrar corte aprobado antes de continuar ajustes, interrupciones/reintroducciones de ARM y restantes familias, usando contexto compartido. No tocar otras pantallas aprobadas. Integrar exclusivamente cortes funcionales aprobados y con CI superado a la rama publicada y main, manteniendo el alcance educativo. Actualizar README al finalizar cada bloque.
