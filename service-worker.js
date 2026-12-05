@@ -1,14 +1,14 @@
 // Solo cachea recursos estáticos: nunca guarda información introducida en formularios.
 // El símbolo SVG incluido es provisional; el icono aprobado en la conversación aún debe subirse.
 const CACHE_PREFIX = 'cahreme-shell-' + encodeURIComponent(new URL(self.registration.scope).pathname) + '-';
-const CACHE = CACHE_PREFIX + 'v0-113';
+const CACHE = CACHE_PREFIX + 'v0-114';
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./src/app.mjs?v=113",
-  "./src/ic/suspicion.mjs?v=113",
-  "./src/styles.css?v=113",
+  "./src/app.mjs?v=114",
+  "./src/ic/suspicion.mjs?v=114",
+  "./src/styles.css?v=114",
   "./public/domain-cardiovascular.svg",
   "./public/domain-hepatico.svg",
   "./public/domain-metabolico.svg",

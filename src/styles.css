@@ -1279,3 +1279,6 @@ body:has(.pearl-home) #app {
 .unified-treatment .treatment-profile{flex-wrap:wrap;align-items:center;}
 .unified-treatment .treatment-profile .text-link{white-space:normal;text-align:left;}
 .unified-treatment .unified-panel>summary{scroll-margin-top:12px;}
+
+/* Direct navigation, distinct from the clinical recommendation. */
+.class-page .class-treatment-return{width:100%;min-height:46px;padding:10px 12px;border:1px solid #b9d3d9;border-radius:14px;background:rgba(255,255,255,.56);font-size:.88rem;text-align:center;white-space:normal;}
