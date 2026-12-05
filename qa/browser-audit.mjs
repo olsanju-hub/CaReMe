@@ -10,7 +10,7 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.111/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.112/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
@@ -509,6 +509,29 @@ try{
     await nyp.screenshot({path:'qa-results/'+name+'-arm-history.png',fullPage:true});
     await history.locator('[data-action="arm-clear-history"]').click();
     assert.equal(await restart.count(),0);
+    if(!await nmed.evaluate(e=>e.open))await nmed.locator(':scope > summary').click();
+    const sgHistory=nyp.locator('[data-panel="sglt2-interruption"]');
+    await sgHistory.locator(':scope > summary').click();
+    const sgForm=sgHistory.locator('[data-proposal-form="sglt2-history"]');
+    await sgForm.locator('[name="drug"]').selectOption('Dapagliflozina');
+    await sgForm.locator('[name="product"]').fill('Dapagliflozina Mabo');
+    await sgForm.locator('[name="indication"]').selectOption('hf');
+    await sgForm.locator('[name="reason"]').selectOption('surgery');
+    assert.equal(await sgForm.locator('[name="trigger"]').isVisible(),false);
+    await sgForm.locator('[name="date"]').fill('2026-01-01');
+    await sgForm.locator('[name="resolved"]').selectOption('yes');
+    await sgForm.locator('[name="ketones"]').selectOption('normalBlood');
+    await sgForm.locator('[name="ketoneDate"]').fill('2026-01-02');
+    await sgForm.locator('button[type="submit"]').click();
+    assert.equal(await nyp.locator('[data-proposal-alternative="sglt2"]').count(),0);
+    const sgRestart=nyp.locator('[data-action="sglt2-open-history"]');
+    assert.equal(await sgRestart.count(),1);
+    await sgRestart.click();
+    assert.equal(await sgHistory.evaluate(e=>e.open),true);
+    assert.equal(await nyp.locator('[data-panel="proposal-renal-shared"]').count(),1);
+    await sgHistory.locator('[data-action="sglt2-clear-history"]').click();
+    assert.equal(await sgRestart.count(),0);
+
     await nyp.evaluate(()=>{location.hash='ic/tratamiento';});
     await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
     await nyp.locator('.treatment-profile [data-action="classification-summary"]').click();await nyp.getByRole('heading',{name:'Conclusión clínica',exact:true}).waitFor();

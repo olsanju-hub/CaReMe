@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GROUPS,createClinicalContext,updateFinding,evaluateSuspicion,setGroupReviewed,isGroupReviewed,toggleFinding,setEvaluationReviewed,isEvaluationReviewed,diagnosticNext,diagnosticAction,setStudyResult,investigationPlan,interpretSuspicion,CLINICAL_DIMENSIONS,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,HF_MEDICATION_REFERENCE,treatmentProposal,HF_TITRATION_REFERENCE,betaBlockerReferenceStep,armPotassiumReference,echoSupportCriteria,confirmExternalMedicationReview,setAbsenceReason,raasMaintenanceReference,raasStepReference,arniTransitionReference,setTherapyRisk,candidateRiskScreen,medicationProblemReference,medicationProblemOptions,setArniTransitionField,arniTransitionPlanReference,setRenalContext,confirmRenalContext,renalContext,renalTrendReference,creatinineClearanceReference,proposalMissingData,armAdjustmentReference,setArmInterruption,clearArmInterruption,confirmArmRestartReview,armRestartReviewCurrent,armRestartReference} from '../src/ic/suspicion.mjs';
+import {GROUPS,createClinicalContext,updateFinding,evaluateSuspicion,setGroupReviewed,isGroupReviewed,toggleFinding,setEvaluationReviewed,isEvaluationReviewed,diagnosticNext,diagnosticAction,setStudyResult,investigationPlan,interpretSuspicion,CLINICAL_DIMENSIONS,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,HF_MEDICATION_REFERENCE,treatmentProposal,HF_TITRATION_REFERENCE,betaBlockerReferenceStep,armPotassiumReference,echoSupportCriteria,confirmExternalMedicationReview,setAbsenceReason,raasMaintenanceReference,raasStepReference,arniTransitionReference,setTherapyRisk,candidateRiskScreen,medicationProblemReference,medicationProblemOptions,setArniTransitionField,arniTransitionPlanReference,setRenalContext,confirmRenalContext,renalContext,renalTrendReference,creatinineClearanceReference,proposalMissingData,armAdjustmentReference,setArmInterruption,clearArmInterruption,confirmArmRestartReview,armRestartReviewCurrent,armRestartReference,setSglt2Interruption,clearSglt2Interruption,confirmSglt2RestartReview,sglt2RestartReviewCurrent,sglt2RestartReference} from '../src/ic/suspicion.mjs';
 const allNo=()=>({findings:{...Object.fromEntries(GROUPS.flatMap(g=>g.fields.map(([id])=>[id,'no']))),vitalsReviewed:'yes'}});
 const result=(c)=>evaluateSuspicion(c).id;
 test('Datos ausentes no son negativos',()=>assert.equal(result(createClinicalContext()),'IC-SUS-03'));
@@ -843,4 +843,34 @@ test('ARM suspendido: finerenona, límites distintos y no reinicio por normaliza
  c=setArmInterruption(c,{...h,resolved:'no'});assert.equal(armRestartReference(c).status,'review');
  c=setArmInterruption(c,{...h,drug:'Espironolactona',product:'Aldactone',indication:'hf'});assert.equal(armRestartReference(c).status,'review');
  c=setArmInterruption(c,h);c=addNamedMedication(c,'Finerenona');assert.equal(armRestartReference(c).status,'blocked');
+});
+
+test('iSGLT2 suspendido: historia no activa, evita inicio alternativo y exige cetonas y analítica posteriores',()=>{
+ let c=proposalFixture(35);
+ const h={drug:'Dapagliflozina',product:'Dapagliflozina Mabo',indication:'hf',reason:'surgery',date:armSampleDate(14),resolved:'yes',ketones:'normalBlood',ketoneDate:armSampleDate(7)};
+ c=setSglt2Interruption(c,h);
+ assert.equal(medicationSummary(c).active.length,0);
+ assert.equal(sglt2RestartReference(c).status,'missing');
+ assert.ok(!treatmentProposal(c).actions.some(a=>a.presentation.alternativeGroup==='sglt2'));
+ for(const [key,val] of [['egfrDate',armSampleDate(7)],['potassiumDate',armSampleDate(7)],['stable','yes']])c=setRenalContext(c,key,val);
+ c=confirmRenalContext(c,true);c=confirmSglt2RestartReview(c,true);
+ assert.equal(sglt2RestartReference(c).status,'reference');
+ assert.equal(treatmentProposal(c).actions.find(a=>a.presentation.sglt2Restart).kind,'review');
+ c=setTreatmentValue(c,'sbp','117');assert.equal(sglt2RestartReviewCurrent(c),false);
+ c=setSglt2Interruption(c,{...h,ketoneDate:h.date});assert.equal(sglt2RestartReference(c).status,'missing');
+ c=setSglt2Interruption(c,{...h,ketones:'abnormal'});assert.equal(sglt2RestartReference(c).status,'blocked');
+ c=clearSglt2Interruption(c);assert.equal(sglt2RestartReference(c),null);
+});
+test('iSGLT2 suspendido: CAD exige desencadenante resuelto, enfermedad aguda actual bloquea, no duplicar familia',()=>{
+ let c=proposalFixture(35);
+ for(const [key,val] of [['egfrDate',armSampleDate(7)],['potassiumDate',armSampleDate(7)],['stable','yes']])c=setRenalContext(c,key,val);
+ c=confirmRenalContext(c,true);
+ const h={drug:'Empagliflozina',product:'Empagliflozina Tecnigen',indication:'hf',reason:'ketoacidosis',date:armSampleDate(14),resolved:'yes',ketones:'normalBlood',ketoneDate:armSampleDate(7)};
+ c=setSglt2Interruption(c,h);assert.equal(sglt2RestartReference(c).status,'blocked');
+ c=setSglt2Interruption(c,{...h,trigger:'Ayuno perioperatorio'});c=confirmSglt2RestartReview(c,true);
+ assert.match(sglt2RestartReference(c).label,/excepcional/);
+ c=setTherapyRisk(c,'acuteIllness','yes');assert.equal(sglt2RestartReference(c).status,'blocked');
+ c=setTherapyRisk(c,'acuteIllness','no');c=addNamedMedication(c,'Dapagliflozina');
+ assert.equal(sglt2RestartReference(c).status,'blocked');
+ c=setTherapyRisk(c,'acuteIllness','yes');assert.ok(medicationSafety(c).some(a=>a.id==='SGLT2-ACUTE'));
 });

@@ -1039,6 +1039,7 @@ export function medicationSafety(ctx){
  if(ieca.length&&ara.length&&mra.length)add('ESC-TRIPLE-SRAA','amber','Triple bloqueo del SRAA','ESC 2026, S8: no se recomienda asociar IECA, ARA-II y ARM; revisar la combinación. La alerta específica de eplerenona prevalece si procede.',escSupplement,ids([...ieca,...ara,...mra]));
  if(bb.length&&rateBlock.length)add('ESC-BB-NDHP','amber','Betabloqueante + verapamilo/diltiazem','ESC 2026, S6: riesgo de bradicardia o bloqueo AV; los calcioantagonistas no dihidropiridínicos pueden ser perjudiciales en IC-FEr. Revisar ECG, indicación y tratamiento.',escSupplement,ids([...bb,...rateBlock]));
  if(bb.length&&otherRate.length)add('ESC-BB-RATE',d.values.hr!==null&&d.values.hr<50?'amber':'blue','Betabloqueante + otro cronotropo negativo','ESC 2026, S6: comprobar indicación, síntomas, frecuencia y conducción AV. La combinación puede ser pertinente en casos seleccionados; no implica incompatibilidad automática.',escSupplement,ids([...bb,...otherRate]));
+ if(sglt2.length&&ctx.treatmentAssessment?.risks?.acuteIllness==='yes')add('SGLT2-ACUTE','amber','iSGLT2: revisar interrupción temporal','Si ingreso por cirugía mayor o enfermedad aguda grave, la ficha indica interrumpir y controlar cetonas; valorar reinicio tras normalización y estabilidad. No modificar automáticamente la lista.',refDrug(sglt2[0].drug),ids(sglt2));
  if(sglt2.length&&(loop.length||thiazide.length))add('ESC-SGLT2-DIUR','blue','iSGLT2 + diurético: vigilar volemia','ESC 2026, S9: monitorizar congestión, depleción de volumen, PA y función renal; valorar dosis diurética según volemia. Combinación habitual, no contraindicación automática.',escSupplement,ids([...sglt2,...loop,...thiazide]));
  if(sglt2.length&&hypoglycemic.length)add('ESC-SGLT2-HYPO','blue','iSGLT2 + tratamiento con riesgo de hipoglucemia','ESC 2026, S9: vigilar glucemia y revisar tratamiento antidiabético si procede; no reducir automáticamente insulina por riesgo de cetoacidosis.',escSupplement,ids([...sglt2,...hypoglycemic]));
  if(loop.length&&thiazide.length)add('ESC-DIUR-COMB','amber','Diurético de asa + tiazida o afín','ESC 2026, S7: comprobar indicación, duración y monitorización de volemia, sodio, potasio y función renal. Puede ser apropiado ante resistencia diurética.',escSupplement,ids([...loop,...thiazide]));
@@ -1252,6 +1253,47 @@ export function armRestartReference(ctx){
  if(candidateRiskScreen(ctx,drug).positives.length||ctx.treatmentAssessment?.risks?.pregnancy==='yes'||ctx.treatmentAssessment?.risks?.addison==='yes'||ctx.treatmentAssessment?.risks?.severeLiver==='yes')return result('blocked','Revisar contraindicación o riesgo','Existe un riesgo positivo registrado; revisar su pertinencia antes de reintroducir.');
  if(!armRestartReviewCurrent(ctx))return result('missing','Revisión clínica y farmacológica','Comprobar indicación, contraindicaciones e interacciones del candidato con la lista actual, incluido CYP3A4, suplementos de potasio y otros ahorradores de potasio. No se presupone compatibilidad ni resolución de la causa.');
  return drug==='Eplerenona'?result('reference','Referencia de reinicio','25 mg cada 48 h es la pauta de referencia tras suspensión por hiperpotasemia según esta ficha; decisión clínica pendiente. No modifica la lista actual.','K y función renal: control antes del cambio, en la primera semana y al mes; individualizar controles adicionales.'):result('reference','Referencia de reinicio','10 mg cada 24 h es la pauta de referencia de la tabla aplicable tras suspensión por hiperpotasemia; decisión clínica pendiente. No modifica la lista actual.','K y TFGe a las cuatro semanas del reinicio y antes si el riesgo individual lo exige; posteriormente controles periódicos.');
+}
+// CIMA 90837 / 90783, 4.1, 4.2, 4.4; consultadas 2026-12-05.
+export const SGLT2_INTERRUPTION_DRUGS=['Dapagliflozina','Empagliflozina'];
+export const SGLT2_INTERRUPTION_REASONS=[['unknown','Sin precisar'],['surgery','Cirugía mayor con hospitalización'],['acuteIllness','Enfermedad aguda grave con hospitalización'],['ketoacidosis','Cetoacidosis durante tratamiento'],['dehydration','Hipovolemia o deshidratación'],['other','Otro motivo']];
+export function sglt2InterruptionHistory(ctx){return ctx.sglt2Interruption||{drug:'',product:'',indication:'unknown',reason:'unknown',date:'',resolved:'unknown',ketones:'unknown',ketoneDate:'',trigger:'',review:null};}
+function sglt2RestartSnapshot(ctx){
+ const {review,...record}=sglt2InterruptionHistory(ctx);
+ return JSON.stringify([record,externalReviewSnapshot(ctx),ctx.findings,ctx.echo,ctx.stageAssessment,ctx.phenotypeAssessment,ctx.nyhaAssessment,ctx.situationAssessment,medicationSummary(ctx).reviewed]);
+}
+export function setSglt2Interruption(ctx,raw){
+ if(!raw||!SGLT2_INTERRUPTION_DRUGS.includes(raw.drug))return ctx;
+ const txt=x=>String(x??'').trim().slice(0,100),date=x=>validSampleDate(x,localClinicalDate())?x:'';
+ const reason=SGLT2_INTERRUPTION_REASONS.some(x=>x[0]===raw.reason)?raw.reason:'unknown';
+ const record={drug:raw.drug,product:txt(raw.product),indication:MEDICATION_INDICATIONS.some(x=>x[0]===raw.indication)?raw.indication:'unknown',reason,date:date(raw.date),resolved:['yes','no'].includes(raw.resolved)?raw.resolved:'unknown',ketones:['normalBlood','normalUrine','abnormal'].includes(raw.ketones)?raw.ketones:'unknown',ketoneDate:date(raw.ketoneDate),trigger:reason==='ketoacidosis'?txt(raw.trigger):'',review:null};
+ return {...ctx,sglt2Interruption:record,updatedAt:new Date().toISOString()};
+}
+export function clearSglt2Interruption(ctx){return {...ctx,sglt2Interruption:null,updatedAt:new Date().toISOString()};}
+export function confirmSglt2RestartReview(ctx,checked){
+ if(!ctx.sglt2Interruption||typeof checked!=='boolean')return ctx;
+ return {...ctx,sglt2Interruption:{...ctx.sglt2Interruption,review:checked?sglt2RestartSnapshot(ctx):null},updatedAt:new Date().toISOString()};
+}
+export function sglt2RestartReviewCurrent(ctx){return !!ctx.sglt2Interruption&&ctx.sglt2Interruption.review===sglt2RestartSnapshot(ctx);}
+export function sglt2RestartReference(ctx){
+ const h=sglt2InterruptionHistory(ctx),drug=h.drug;
+ if(!SGLT2_INTERRUPTION_DRUGS.includes(drug))return null;
+ const ref=HF_TITRATION_REFERENCE[drug],d=treatmentSafetyData(ctx),r=d.profile,m=medicationSummary(ctx),renal=renalContext(ctx);
+ const result=(status,label,detail,monitoring='')=>({status,label,detail,monitoring,source:ref.source,drug});
+ if(m.familyStatus.find(x=>x.id==='sglt2')?.status==='present')return result('blocked','iSGLT2 activo registrado','Conciliar antecedente y tratamiento activo; no añadir otro iSGLT2.');
+ if(ctx.treatmentAssessment?.risks?.ketoacidosis==='yes'||h.ketones==='abnormal')return result('blocked','No reintroducir: revisar cetosis','Si hay sospecha de cetoacidosis actual, requiere evaluación urgente, con independencia de la glucemia.');
+ if(h.reason==='ketoacidosis'&&(!h.trigger||h.resolved!=='yes'))return result('blocked','No se recomienda reiniciar tras cetoacidosis','Solo cabe reevaluar si se identificó claramente otro desencadenante y se resolvió; documentarlo.');
+ if(!m.reconciled||!d.labsConfirmed||d.missing.length||r.urgent||r.situation!=='compensated'||r.next.kind!=='treatment'||!r.clinicalHF||r.nyha==='IV'||d.pressureDiscordant||d.values.sbp<100||d.values.hr<50||d.values.potassium<3.5||d.values.potassium>=5.5||medicationSafety(ctx).some(a=>a.level==='red'||a.level==='amber'))return result('blocked','Revisar seguridad clínica','No ofrecer referencia de reinicio en el contexto actual. Resolver primero estabilidad y comprobaciones de seguridad.');
+ if(normalizeMedication(h.product)!==normalizeMedication(ref.product)||h.reason==='unknown'||!h.date)return result('missing','Completar antecedente','Confirmar presentación, motivo y fecha de suspensión.');
+ if(h.indication!=='hf'||!['II','III'].includes(r.nyha))return result('review','Comprobar indicación','Referencia limitada a IC crónica sintomática; individualizar otras indicaciones.');
+ if(h.resolved!=='yes')return result('review','Causa de suspensión pendiente','Verificar resolución, estabilidad y volemia. El tiempo transcurrido no acredita recuperación.');
+ if(!['surgery','acuteIllness','ketoacidosis'].includes(h.reason))return result('review','Reevaluación individualizada','No extrapolar el criterio de reinicio tras hospitalización a otra causa; revisar evolución, volemia y ficha.');
+ if(!['normalBlood','normalUrine'].includes(h.ketones)||!h.ketoneDate||h.ketoneDate<=h.date)return result('missing','Comprobar cetonas posteriores','Registrar control normal posterior a la suspensión; preferir sangre. Si fue el mismo día, comprobar secuencia clínicamente.');
+ if(!renal.coreReady||renal.dates.egfr<=h.date||renal.dates.potassium<=h.date)return result('missing','Comprobar analítica posterior','Confirmar estabilidad renal y revisar analítica posterior a suspensión.');
+ if(d.values.egfr<ref.minInitiationEgfr)return result('review','Revisar función renal','No equiparar reinicio a continuidad ni a inicio. Con FG inferior al límite de inicio de esta ficha, individualizar; no se ofrece pauta automatizada.');
+ if(candidateRiskScreen(ctx,drug).positives.length)return result('blocked','Riesgo actual registrado','Resolver riesgos registrados antes de valorar reinicio.');
+ if(!sglt2RestartReviewCurrent(ctx))return result('missing','Revisión clínica y farmacológica','Revisar indicación, riesgos de cetosis, hidratación, ingesta, tratamiento antidiabético e interacciones con datos actuales.');
+ return result('reference',h.reason==='ketoacidosis'?'Reevaluación excepcional tras cetoacidosis':'Referencia de reintroducción',h.reason==='ketoacidosis'?'Consta desencadenante identificado y resuelto. La ficha desaconseja el reinicio salvo esta excepción; valoración individualizada, sin pauta automática.':'La ficha permite considerar reintroducción con cetonas normales y estabilidad clínica. No modifica la lista activa ni certifica elegibilidad.','Revisar cetonas cuando proceda, función renal, volemia, ingesta y riesgo de cetoacidosis; individualizar controles.');
 }
 export function armAdjustmentReference(row,ctx){
  const drug=row?.drug,ref=HF_TITRATION_REFERENCE[drug];
@@ -1571,12 +1613,14 @@ export function treatmentProposal(ctx){
  for(const group of m.groups){
   if(absent(group.id)&&['intolerance','contraindication','notIndicated','other'].includes(group.reason)){
    deferred.add(group.id);
-   if(group.id==='mra'&&armInterruption(ctx).drug)continue;
+   if(group.id==='mra'&&armInterruption(ctx).drug||group.id==='sglt2'&&sglt2InterruptionHistory(ctx).drug)continue;
    push('review','Revisar motivo de ausencia: '+group.label,'Consta una decisión o problema previo; no se propone iniciar ni reintroducir automáticamente esta familia.','Precisar fármaco, motivo, evolución y alternativas; confirmar que se ha resuelto la contraindicación o intolerancia.',HF_GUIDE);
   }
  }
  const restart=armRestartReference(ctx);
  if(restart&&absent('mra')){deferred.add('mra');push('review','ARM previamente suspendido: '+restart.drug,restart.detail,restart.monitoring||'Revisar indicación, resolución de la causa, función renal e interacciones antes de plantear reinicio.',restart.source,null,{section:'complete',label:restart.label,armRestart:restart});}
+ const sgRestart=sglt2RestartReference(ctx);
+ if(sgRestart&&absent('sglt2')){deferred.add('sglt2');push('review','iSGLT2 previamente suspendido: '+sgRestart.drug,sgRestart.detail,sgRestart.monitoring||'Revisar causa, cetonas, estado clínico y medicación actual.',sgRestart.source,null,{section:'complete',label:sgRestart.label,sglt2Restart:sgRestart});}
  const canStart=id=>absent(id)&&!deferred.has(id);
  const betaCaution=hr<60; // conservative prototype threshold, not an ESC absolute contraindication.
  if(m.externalReviewValid)push('review','Revisión externa de medicación adicional','Se ha registrado una comprobación profesional de la lista actual; el motor no puede certificar esa revisión ni descartar nuevas interacciones.','Verificar por separado cualquier medicamento candidato y repetir la revisión si cambian los datos.',HF_GUIDE);
