@@ -1,5 +1,5 @@
-import {GROUPS,SOURCE,createClinicalContext,updateFinding,evaluateSuspicion,setEvaluationReviewed,isEvaluationReviewed,isGroupReviewed,toggleFinding,diagnosticNext,diagnosticAction,LAB_FIELDS,REPORT_FIELDS,setStudyResult,investigationPlan,interpretSuspicion,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,STAGE_QUESTIONS,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,MEDICATION_FREQUENCIES,MEDICATION_ABSENCE_REASONS,MEDICATION_TOLERANCE,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,treatmentProposal,MEDICATION_INDICATIONS,confirmExternalMedicationReview,setAbsenceReason,setTherapyRisk,medicationProblemOptions,setArniTransitionField,setRenalContext,confirmRenalContext,renalContext,localClinicalDate,ARM_INTERRUPTION_DRUGS,ARM_INTERRUPTION_REASONS,armInterruption,setArmInterruption,clearArmInterruption,confirmArmRestartReview,armRestartReviewCurrent,SGLT2_INTERRUPTION_DRUGS,SGLT2_INTERRUPTION_REASONS,sglt2InterruptionHistory,setSglt2Interruption,clearSglt2Interruption,confirmSglt2RestartReview,sglt2RestartReviewCurrent} from './ic/suspicion.mjs?v=112';
-const BUILD='0.112';
+import {GROUPS,SOURCE,createClinicalContext,updateFinding,evaluateSuspicion,setEvaluationReviewed,isEvaluationReviewed,isGroupReviewed,toggleFinding,diagnosticNext,diagnosticAction,LAB_FIELDS,REPORT_FIELDS,setStudyResult,investigationPlan,interpretSuspicion,labPlan,setPeptide,interpretPeptide,peptideFactors,ECHO_FINDINGS,ECHO_NUMERIC,setEcho,interpretEcho,STAGE_QUESTIONS,setStageAssessment,interpretStage,setPhenotypeAssessment,interpretPhenotype,NYHA_OPTIONS,setNyha,interpretNyha,SITUATION_QUESTIONS,setSituation,interpretSituation,classificationSummary,TREATMENT_VITALS,setTreatmentValue,confirmTreatmentLabs,treatmentSafetyData,MEDICATION_GROUPS,MEDICATION_FREQUENCIES,MEDICATION_ABSENCE_REASONS,MEDICATION_TOLERANCE,setMedicationField,addMedication,removeMedication,medicationSummary,confirmMedicationReview,MEDICATION_QUICK_DOSES,medicationEntryComplete,setMedicationQuickDose,MEDICATION_FAMILIES,medicationFamilyLabel,addNamedMedication,deleteRecordedMedication,medicationFrequencyOptions,medicationSafety,treatmentProposal,MEDICATION_INDICATIONS,confirmExternalMedicationReview,setAbsenceReason,setTherapyRisk,medicationProblemOptions,setArniTransitionField,setRenalContext,confirmRenalContext,renalContext,localClinicalDate,ARM_INTERRUPTION_DRUGS,ARM_INTERRUPTION_REASONS,armInterruption,setArmInterruption,clearArmInterruption,confirmArmRestartReview,armRestartReviewCurrent,SGLT2_INTERRUPTION_DRUGS,SGLT2_INTERRUPTION_REASONS,sglt2InterruptionHistory,setSglt2Interruption,clearSglt2Interruption,confirmSglt2RestartReview,sglt2RestartReviewCurrent} from './ic/suspicion.mjs?v=113';
+const BUILD='0.113';
 const app=document.getElementById('app');
 const PATHOLOGIES = [
  ['dm2','Diabetes tipo 2','Incluye insulinización'],['hta','Hipertensión arterial','Confirmación y control'],
@@ -84,6 +84,7 @@ let proposalMedicationId=null;
 let proposalReturn=false;
 // Session-local display state only; urgent checks always run independently.
 let proposalRequested=false;
+let treatmentFlowStep='profile';
 function suspicionResult(){
  const r=interpretSuspicion(clinicalContext), step=r.next,safety=r.safety;
  const reasoning=r.reasoning.length?'<div class="sus-interpretation"><strong>Justificación clínica</strong>'+r.reasoning.map(g=>'<p><strong>'+g.label+':</strong> '+g.findings.join(' · ')+'</p>').join('')+'</div>':'';
@@ -113,7 +114,14 @@ function refreshSuspicion(){
  const control=document.querySelector('[data-review-all]');if(control)control.checked=isEvaluationReviewed(clinicalContext);
 }
 app.addEventListener('input',e=>{
- const field=e.target;if(field.matches('input[data-med-field]')){
+ const field=e.target;
+ if(field.matches('input[data-treatment-echo]')){
+  const key=field.dataset.treatmentEcho,before=clinicalContext,next=setEcho(before,key,field.value),invalid=next===before;
+  clinicalContext=invalid?setEcho(before,key,''):next;
+  field.setAttribute('aria-invalid',String(invalid));
+  const error=field.closest('label').querySelector('.np-error');if(error)error.textContent=invalid?'Valor inválido':'';
+  refreshTreatmentProfileQuestions();refreshUnifiedTreatment();return;
+ }if(field.matches('input[data-med-field]')){
   clinicalContext=setMedicationField(clinicalContext,field.dataset.medId,field.dataset.medField,field.value);
   refreshMedication();refreshUnifiedTreatment();
  }
@@ -192,10 +200,10 @@ app.addEventListener('change',e=>{
   }
   return;
  }
- if(e.target.hasAttribute('data-med-external')){clinicalContext=confirmExternalMedicationReview(clinicalContext,e.target.checked);refreshMedication();refreshUnifiedTreatment();return;}
- if(e.target.hasAttribute('data-med-confirm')){clinicalContext=confirmMedicationReview(clinicalContext,e.target.checked);refreshMedication();refreshUnifiedTreatment();const m=medicationSummary(clinicalContext);const panel=document.querySelector('[data-panel="treatment-medication"]');if(panel&&m.reconciled&&(!m.otherRows.length||m.externalReviewValid))panel.open=false;return;}
+ if(e.target.hasAttribute('data-med-external')){clinicalContext=confirmExternalMedicationReview(clinicalContext,e.target.checked);refreshMedication();refreshUnifiedTreatment();if(treatmentMedReady(medicationSummary(clinicalContext)))openTreatmentStep('proposal');return;}
+ if(e.target.hasAttribute('data-med-confirm')){clinicalContext=confirmMedicationReview(clinicalContext,e.target.checked);refreshMedication();refreshUnifiedTreatment();const m=medicationSummary(clinicalContext);const panel=document.querySelector('[data-panel="treatment-medication"]');if(panel&&treatmentMedReady(m))openTreatmentStep('proposal');return;}
  if(e.target.dataset.therapyInput){refreshTherapySafety();refreshUnifiedTreatment();return;}
- if(e.target.hasAttribute('data-therapy-confirm')){clinicalContext=confirmTreatmentLabs(clinicalContext,e.target.checked);refreshTherapySafety();refreshUnifiedTreatment();const d=treatmentSafetyData(clinicalContext),panel=document.querySelector('[data-panel="treatment-vitals"]');if(panel&&!d.missing.length&&d.labsConfirmed&&!d.pressureDiscordant)panel.open=false;return;}
+ if(e.target.hasAttribute('data-therapy-confirm')){clinicalContext=confirmTreatmentLabs(clinicalContext,e.target.checked);refreshTherapySafety();refreshUnifiedTreatment();const d=treatmentSafetyData(clinicalContext),panel=document.querySelector('[data-panel="treatment-vitals"]');if(panel&&treatmentVitalsReady(d))openTreatmentStep('medication');return;}
  if(e.target.dataset.nyha){
   clinicalContext=setNyha(clinicalContext,e.target.dataset.nyha);render();const selected=document.querySelector('[data-nyha="'+e.target.dataset.nyha+'"]');if(selected)selected.focus({preventScroll:true});return;
  }
@@ -399,7 +407,7 @@ function treatmentHome(){return unifiedTreatment();}
 function therapyProfile(r){
  const title=r.contradictions.length?'Datos discordantes':r.improved?'IC con FEVI mejorada':r.clinicalHF?r.phenotypeLabel:r.preclinical?'Sin IC clínica establecida':'Perfil clínico pendiente';
  const meta=[r.stage!==null?'Estadio '+r.stageLabel:'Estadio pendiente',r.nyha?'NYHA '+r.nyha:'',r.situation==='compensated'?'Compensada':r.situation==='congested'?'Congestión':r.urgent?'Valoración urgente':r.clinicalHF?'Situación pendiente':''].filter(Boolean).join(' · ');
- return '<section class="pearl-card treatment-profile"><div><small>Perfil clínico recuperado</small><h2>'+title+(r.ef===null?'':' · '+String(r.ef).replace('.',',')+' %')+'</h2><p>'+meta+'</p></div><button class="text-link" type="button" data-action="classification-summary">Revisar ›</button></section>';
+ return '<section class="pearl-card treatment-profile"><div><small>Perfil clínico recuperado</small><h2>'+title+(r.ef===null?'':' · '+String(r.ef).replace('.',',')+' %')+'</h2><p>'+meta+'</p></div><button class="text-link" type="button" data-action="classification-summary">Ver clasificación completa ›</button></section>';
 }
 function therapySafetyStatus(d){
  const messages=[];
@@ -408,9 +416,64 @@ function therapySafetyStatus(d){
  if(!d.labsConfirmed&&d.labsAvailable)messages.push('<p class="stage-hint">Confirma la vigencia de los resultados antes de utilizarlos en una decisión farmacológica.</p>');
  return messages.join('');
 }
+// Guided treatment only: all state remains in the existing shared clinical context.
+function treatmentProfileReady(r){return r.next.kind==='treatment'&&r.clinicalHF&&Number.isFinite(r.ef)&&['compensated','congested'].includes(r.situation)&&!r.contradictions.length;}
+function treatmentVitalsReady(d){return !d.missing.length&&d.labsConfirmed&&!d.pressureDiscordant;}
+function treatmentMedReady(m){return m.reconciled&&(!m.otherRows.length||m.externalReviewValid);}
+function treatmentInitialStep(){const d=treatmentSafetyData(clinicalContext),m=medicationSummary(clinicalContext);return !treatmentProfileReady(d.profile)?'profile':!treatmentVitalsReady(d)?'vitals':!treatmentMedReady(m)?'medication':'proposal';}
+const treatmentPanels={profile:'treatment-profile-input',vitals:'treatment-vitals',medication:'treatment-medication'};
+function treatmentTriQuestion(action,prefix,key,label,value){
+ return '<div class="stage-question"><p>'+medEscape(label)+'</p><div class="np-segment" role="group" aria-label="'+medEscape(label)+'">'+[['yes','Sí'],['no','No'],['unknown','No sé']].map(([v,t])=>'<button type="button" data-action="'+action+'" data-'+prefix+'-key="'+key+'" data-'+prefix+'-value="'+v+'" aria-pressed="'+((value||'unknown')===v)+'">'+t+'</button>').join('')+'</div></div>';
+}
+function treatmentProfileQuestions(){
+ const st=interpretStage(clinicalContext),sit=interpretSituation(clinicalContext),ph=interpretPhenotype(clinicalContext),ny=interpretNyha(clinicalContext),a=clinicalContext.stageAssessment||{},e=clinicalContext.echo||{},pa=clinicalContext.phenotypeAssessment||{};
+ const q=(key)=>treatmentTriQuestion('stage-select','stage',key,STAGE_QUESTIONS[key],a[key]);
+ const stage=st.questions.length?st.questions.map(q).join(''):'<p class="stage-hint">Estadio recuperado del historial clínico.</p>';
+ const advanced=st.advancedQuestions.length?'<details class="stage-context" data-panel="treatment-advanced"><summary>Señales de IC avanzada (si procede)</summary>'+st.advancedQuestions.map(q).join('')+'</details>':'';
+ const prior=treatmentTriQuestion('phenotype-history','phenotype','priorReduced','¿Antecedente de FEVI inferior al 50%?',e.priorReduced)+(ph.priorReduced||pa.priorClinical?treatmentTriQuestion('phenotype-select','phenotype','priorClinical','¿La reducción previa correspondía a IC clínica?',pa.priorClinical):'');
+ const diastolic=ph.clinicalHF&&ph.current==='preserved'&&!ph.priorReduced?treatmentTriQuestion('phenotype-select','phenotype','diastolicEvidence','¿Evidencia objetiva compatible con IC-FEp tras revisar eco y péptidos?',pa.diastolicEvidence):'';
+ const nyha=ny.eligible?'<fieldset class="nyha-fieldset treatment-nyha"><legend>Clase funcional NYHA</legend>'+NYHA_OPTIONS.map(([v,label,desc])=>'<label class="nyha-option'+(ny.selected===v?' nyha-selected':'')+'"><input type="radio" name="nyha-class" data-nyha="'+v+'" value="'+v+'" '+(ny.selected===v?'checked':'')+'><span class="nyha-number">'+(v==='unknown'?'?':v)+'</span><span class="nyha-description"><strong>'+medEscape(label)+'</strong><small>'+medEscape(desc)+'</small></span></label>').join('')+'</fieldset>':'<p class="stage-hint">NYHA no asignable hasta establecer IC clínica.</p>';
+ const group=(key,label,body,pending)=>'<details class="stage-context flow-profile-group" data-panel="flow-profile-'+key+'" data-pending="'+Boolean(pending)+'" '+(pending?'open':'')+'><summary>'+medEscape(label)+'</summary>'+body+'</details>';
+ const stagePending=st.stage===null||st.contradictions.length,phenotypePending=ph.conflict||ph.code==='preserved-pending',situationPending=sit.safety.level==='pending'||sit.code==='pending';
+ return group('stage','Estadio · '+st.title,stage+advanced,stagePending)+group('phenotype','Fenotipo y evolución · '+ph.short,prior+diastolic,phenotypePending)+(ny.eligible?group('nyha','Clase funcional · '+ny.title,nyha,!ny.selected):nyha)+group('situation','Situación clínica · '+sit.short,Object.keys(SITUATION_QUESTIONS).map(k=>treatmentTriQuestion('situation-select','situation',k,SITUATION_QUESTIONS[k],sit.values[k])).join(''),situationPending);
+}
+function treatmentProfileStatus(r){return r.urgent?'Prioridad urgente':treatmentProfileReady(r)?(interpretNyha(clinicalContext).selected?'Completo · datos recuperados':'Perfil suficiente · NYHA pendiente'):'Pendiente de completar';}
+function treatmentProfileView(p){
+ const r=p.profile,e=clinicalContext.echo||{},ready=treatmentProfileReady(r);
+ const numeric=(key,label)=>'<label class="np-field echo-field"><span>'+label+'</span><span class="np-entry"><input type="text" inputmode="decimal" autocomplete="off" data-treatment-echo="'+key+'" aria-label="'+label+'" value="'+medEscape(e[key]??'')+'" placeholder="—"><small>%</small></span><small class="np-error" role="status"></small></label>';
+ return '<details class="pearl-card unified-panel treatment-flow-panel" data-panel="treatment-profile-input" '+(treatmentFlowStep==='profile'?'open':'')+'><summary><span>1. Perfil clínico<small id="treatment-profile-state">'+treatmentProfileStatus(r)+'</small></span></summary><div class="unified-panel-body"><p class="stage-hint">Datos compartidos con Clasificación. No es necesario salir de Tratamiento. Confirma o corrige únicamente los datos que conozcas.</p>'+numeric('ef','FEVI actual')+'<details class="stage-context" data-panel="treatment-prior-ef"><summary>FEVI previa (si disponible)</summary>'+numeric('priorEf','FEVI previa')+'</details><div id="treatment-profile-questions">'+treatmentProfileQuestions()+'</div><p class="stage-hint">«No sé» conserva la incertidumbre. Si no dispones de un dato, puedes continuar; el motor no autorizará cambios sin las comprobaciones que requiere.</p></div></details>';
+}
+function refreshTreatmentProfileQuestions(){
+ const box=document.getElementById('treatment-profile-questions');if(box){const before=new Map([...box.querySelectorAll('[data-pending]')].map(p=>[p.dataset.panel,p.dataset.pending]));replacePanelContent(box,treatmentProfileQuestions());for(const panel of box.querySelectorAll('[data-pending="true"]'))if(before.get(panel.dataset.panel)==='false')panel.open=true;}
+}
+function treatmentFlowButtonText(p,m){
+ if(p.status==='urgent')return 'Ver prioridad urgente';
+ if(treatmentFlowStep==='profile')return 'Continuar a constantes y analítica';
+ if(treatmentFlowStep==='vitals')return 'Continuar a medicación actual';
+
+ return p.status==='conditional'||p.status==='congested'?'Generar propuesta terapéutica':p.status==='urgent'?'Ver prioridad urgente':'Revisar datos y propuesta';
+}
+function refreshTreatmentFlowButton(p=treatmentProposal(clinicalContext),m=medicationSummary(clinicalContext)){
+ const button=document.querySelector('[data-action="generate-proposal"]');if(button)button.textContent=treatmentFlowButtonText(p,m)+' ›';
+ const state=document.getElementById('treatment-profile-state');if(state)state.textContent=treatmentProfileStatus(p.profile);
+}
+function openTreatmentStep(step,{scroll=true}={}){
+ treatmentFlowStep=step;
+ for(const [key,name] of Object.entries(treatmentPanels)){const panel=document.querySelector('[data-panel="'+name+'"]');if(panel)panel.open=key===step;}
+ refreshTreatmentFlowButton();
+ const target=step==='proposal'?document.querySelector('[data-action="generate-proposal"]'):document.querySelector('[data-panel="'+treatmentPanels[step]+'"] > summary');
+ if(scroll&&target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
+}
+function advanceTreatment(){
+ if(treatmentProposal(clinicalContext).status==='urgent'){generateTreatmentProposal();return;}
+ if(treatmentFlowStep==='profile'){const invalid=document.querySelector('[data-treatment-echo][aria-invalid="true"]');if(invalid){invalid.closest('details').open=true;invalid.focus();return;}openTreatmentStep('vitals');return;}
+ if(treatmentFlowStep==='vitals'){openTreatmentStep('medication');return;}
+ if(treatmentFlowStep==='medication'){openTreatmentStep('proposal',{scroll:false});generateTreatmentProposal();return;}
+ generateTreatmentProposal();
+}
 function treatmentVitalsView(d){
  const field=(key,label,unit)=>'<label class="therapy-field"><span>'+label+'</span><span class="therapy-entry"><input type="text" inputmode="decimal" autocomplete="off" data-therapy-input="'+key+'" aria-label="'+label+'" value="'+(d.values[key]===null?'':String(d.values[key]).replace('.',','))+'" placeholder="—"><small>'+unit+'</small></span><small class="therapy-error" role="status"></small></label>';
- return '<details class="pearl-card unified-panel" data-panel="treatment-vitals" '+(d.missing.length||!d.labsConfirmed?'open':'')+'><summary><span>Constantes y analítica<small id="unified-vitals-state">'+(d.missing.length?'Pendientes · '+d.missing.length:!d.labsConfirmed?'Confirmar vigencia':'Registradas')+'</small></span></summary><div class="unified-panel-body"><div class="therapy-bp"><span>Presión arterial</span><div>'+field('sbp','Sistólica','mmHg')+field('dbp','Diastólica','mmHg')+'</div></div>'+field('hr','Frecuencia cardiaca','lpm')+'<div class="therapy-labs">'+field('egfr','FG estimado','mL/min/1,73 m²')+field('potassium','Potasio','mmol/L')+'</div><p class="stage-hint">Datos compartidos con Diagnóstico. Comprueba su vigencia.</p><label class="sus-check therapy-confirm"><input type="checkbox" data-therapy-confirm '+(d.labsConfirmed?'checked ':'')+(d.labsAvailable?'':'disabled')+'><span>FG y potasio revisados y vigentes para esta evaluación.</span></label><div id="therapy-data-status">'+therapySafetyStatus(d)+'</div><button type="button" class="text-link unified-done" data-action="unified-vitals-done">Listo ›</button></div></details>';
+ return '<details class="pearl-card unified-panel" data-panel="treatment-vitals" '+(treatmentFlowStep==='vitals'?'open':'')+'><summary><span>2. Constantes y analítica<small id="unified-vitals-state">'+(d.missing.length?'Pendientes · '+d.missing.length:!d.labsConfirmed?'Confirmar vigencia':'Registradas')+'</small></span></summary><div class="unified-panel-body"><div class="therapy-bp"><span>Presión arterial</span><div>'+field('sbp','Sistólica','mmHg')+field('dbp','Diastólica','mmHg')+'</div></div>'+field('hr','Frecuencia cardiaca','lpm')+'<div class="therapy-labs">'+field('egfr','FG estimado','mL/min/1,73 m²')+field('potassium','Potasio','mmol/L')+'</div><p class="stage-hint">Datos compartidos con Diagnóstico. Comprueba su vigencia.</p><label class="sus-check therapy-confirm"><input type="checkbox" data-therapy-confirm '+(d.labsConfirmed?'checked ':'')+(d.labsAvailable?'':'disabled')+'><span>FG y potasio revisados y vigentes para esta evaluación.</span></label><div id="therapy-data-status">'+therapySafetyStatus(d)+'</div></div></details>';
 }
 function medEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function medLabel(m){
@@ -514,7 +577,7 @@ function refreshSglt2HistoryFields(){
 function treatmentMedicationView(m){
  const requested=m.active.find(x=>x.id===proposalMedicationId)?.id;
  const firstPending=requested||m.active.find(x=>!medicationEntryComplete(m,x.id))?.id;
- return '<details class="pearl-card unified-panel med-card" data-panel="treatment-medication" '+(!m.reconciled||requested?'open':'')+'><summary><span>Medicación actual<small id="unified-med-state">'+m.active.length+' registrada'+(m.active.length===1?'':'s')+(m.reconciled?' · Confirmada':' · Pendiente de revisión')+'</small></span></summary><div class="unified-panel-body">'+(m.active.length?m.active.map(x=>medicationRow(x,x.id===firstPending,x.id===requested)).join(''):'<p class="med-empty">Ningún medicamento registrado.</p>')+medicationCatalogView(m)+absenceReasonView(m)+armInterruptionView()+sglt2InterruptionView()+'<div id="med-external">'+externalMedicationStatus(m)+'</div><label class="sus-check therapy-confirm"><input type="checkbox" data-med-confirm '+(m.reviewed?'checked':'')+'><span>Confirmo que he registrado toda la medicación relevante, incluso si no toma ninguna.</span></label><div id="med-status">'+medicationStatus(m)+'</div></div></details>';
+ return '<details class="pearl-card unified-panel med-card" data-panel="treatment-medication" '+(treatmentFlowStep==='medication'||requested?'open':'')+'><summary><span>3. Medicación actual<small id="unified-med-state">'+m.active.length+' registrada'+(m.active.length===1?'':'s')+(m.reconciled?' · Confirmada':' · Pendiente de revisión')+'</small></span></summary><div class="unified-panel-body">'+(m.active.length?m.active.map(x=>medicationRow(x,x.id===firstPending,x.id===requested)).join(''):'<p class="med-empty">Ningún medicamento registrado.</p>')+medicationCatalogView(m)+absenceReasonView(m)+armInterruptionView()+sglt2InterruptionView()+'<div id="med-external">'+externalMedicationStatus(m)+'</div><label class="sus-check therapy-confirm"><input type="checkbox" data-med-confirm '+(m.reviewed?'checked':'')+'><span>Confirmo que he registrado toda la medicación relevante, incluso si no toma ninguna.</span></label><div id="med-status">'+medicationStatus(m)+'</div></div></details>';
 }
 // Step 3 presents evaluated actions; it does not calculate clinical eligibility.
 function candidateRiskView(a,scope=a.candidate){
@@ -592,7 +655,7 @@ function proposalForm(kind,id,fields,label='Actualizar propuesta'){
 }
 function proposalMissingView(p,m){
  const d=p.missingData;if(!d||p.status==='urgent')return '';
- const links=d.classification.map(x=>'<button type="button" class="text-link proposal-required-link" data-action="proposal-classification" data-section="'+medEscape(x.section)+'">'+medEscape(x.label)+' ›</button>').join('');
+ const links=d.classification.map(x=>'<button type="button" class="text-link proposal-required-link" data-action="treatment-profile-open" data-section="'+medEscape(x.section)+'">'+medEscape(x.label)+' ›</button>').join('');
  const med=d.medRows.map(x=>'<button type="button" class="text-link proposal-required-link" data-action="proposal-edit-medication" data-med-id="'+medEscape(x.id)+'">'+medEscape(x.label)+' · completar pauta ›</button>').join('');
  const v=d.profileFields.length||d.confirmLabs?'<button type="button" class="text-link proposal-required-link" data-action="unified-open" data-target="treatment-vitals">Completar constantes o vigencia de analítica ›</button>':'';
  const mlink=d.confirmMedication||d.reviewMedication?'<button type="button" class="text-link proposal-required-link" data-action="unified-open" data-target="treatment-medication">Revisar medicación actual ›</button>':'';
@@ -672,11 +735,7 @@ function proposalSections(p,m,onlyFollow=false){
   return '<section class="pearl-card proposal-group '+section+'" data-proposal-section="'+section+'"><h2>'+label+'</h2>'+body.join('')+'</section>';
  }).join('');
 }
-function unifiedProfile(p){
- const v=p.values,fmt=n=>n===null?'—':String(n).replace('.',',');
- const values='<div class="proposal-vitals">'+[['PA',fmt(v.sbp)+'/'+fmt(v.dbp),'mmHg'],['FC',fmt(v.hr),'lpm'],['FG',fmt(v.egfr),'mL/min/1,73 m²'],['K⁺',fmt(v.potassium),'mmol/L']].map(([label,value,unit])=>'<div class="proposal-vital"><small>'+label+'</small><strong>'+value+'</strong><span>'+unit+'</span></div>').join('')+'</div>';
- return '<div class="proposal-profile">'+therapyProfile(p.profile)+values+'</div>';
-}
+function unifiedProfile(p){return therapyProfile(p.profile);}
 function unifiedBlockers(p,m){
  if(p.status==='conditional'||p.status==='congested')return '';
  const urgent=p.status==='urgent';
@@ -694,10 +753,10 @@ function unifiedFollow(p,m){
  const body=proposalSections(p,m,true);
  return body?'<details class="pearl-card unified-panel" data-panel="treatment-follow"><summary>Seguimiento</summary><div class="unified-panel-body">'+body+'</div></details>':'';
 }
-function unifiedProposalButton(){return '<button class="sus-result-button unified-generate" type="button" data-action="generate-proposal" aria-controls="unified-proposal unified-blockers unified-urgent">Generar propuesta terapéutica ›</button>';}
+function unifiedProposalButton(p,m){return '<section class="treatment-next-action"><h2>4. Propuesta terapéutica</h2><p class="stage-hint">Completa los bloques en orden. Puedes volver a editar cualquiera; los datos desconocidos no se convertirán en valores normales.</p><button class="sus-result-button unified-generate" type="button" data-action="generate-proposal" aria-controls="unified-proposal unified-blockers unified-urgent">'+treatmentFlowButtonText(p,m)+' ›</button></section>';}
 function unifiedTreatment(){
  const p=treatmentProposal(clinicalContext),m=medicationSummary(clinicalContext),d=treatmentSafetyData(clinicalContext);
- return '<div class="page pearl-home ic-page class-page stage-page therapy-page proposal-page medication-page treatment-page unified-treatment">'+back('Insuficiencia cardiaca','ic')+'<h1>Tratamiento</h1><div id="unified-urgent">'+(p.status==='urgent'?unifiedBlockers(p,m):'')+'</div><div id="unified-profile">'+unifiedProfile(p)+'</div><div id="med-safety">'+(p.alerts.length?medicationSafetyView(p.alerts,true):'')+'</div><div id="unified-blockers">'+(proposalRequested&&p.status!=='urgent'?unifiedBlockers(p,m):'')+'</div>'+treatmentVitalsView(d)+treatmentMedicationView(m)+unifiedProposalButton()+'<div id="unified-renal">'+(proposalRequested?proposalRenalShared(p,m):'')+'</div><div id="unified-proposal">'+unifiedProposalResult(p,m)+'</div><div id="unified-follow">'+unifiedFollow(p,m)+'</div><p class="proposal-note">Prototipo educativo · comprobación parcial de interacciones y contraindicaciones.</p><details class="pearl-card proposal-scope" data-panel="proposal-scope"><summary>Alcance y evidencia</summary><p>Casos ficticios adultos. Motor no validado clínicamente. La ausencia de una alerta o de un fármaco en la propuesta no confirma compatibilidad, indicación ni mantenimiento. No utilizar para decisiones reales. Consulta original: <a href="'+medEscape(p.source)+'" target="_blank" rel="noopener noreferrer">ESC 2026</a>. Las dosis son referencias de fichas técnicas y deben interpretarse según cada indicación.</p></details></div>';
+ return '<div class="page pearl-home ic-page class-page stage-page therapy-page proposal-page medication-page treatment-page unified-treatment">'+back('Insuficiencia cardiaca','ic')+'<h1>Tratamiento</h1><div id="unified-urgent">'+(p.status==='urgent'?unifiedBlockers(p,m):'')+'</div><div id="unified-profile">'+unifiedProfile(p)+'</div><div id="med-safety">'+(p.alerts.length?medicationSafetyView(p.alerts,true):'')+'</div>'+treatmentProfileView(p)+treatmentVitalsView(d)+treatmentMedicationView(m)+unifiedProposalButton(p,m)+'<div id="unified-blockers">'+(proposalRequested&&p.status!=='urgent'?unifiedBlockers(p,m):'')+'</div>'+'<div id="unified-renal">'+(proposalRequested?proposalRenalShared(p,m):'')+'</div><div id="unified-proposal">'+unifiedProposalResult(p,m)+'</div><div id="unified-follow">'+unifiedFollow(p,m)+'</div><p class="proposal-note">Prototipo educativo · comprobación parcial de interacciones y contraindicaciones.</p><details class="pearl-card proposal-scope" data-panel="proposal-scope"><summary>Alcance y evidencia</summary><p>Casos ficticios adultos. Motor no validado clínicamente. La ausencia de una alerta o de un fármaco en la propuesta no confirma compatibilidad, indicación ni mantenimiento. No utilizar para decisiones reales. Consulta original: <a href="'+medEscape(p.source)+'" target="_blank" rel="noopener noreferrer">ESC 2026</a>. Las dosis son referencias de fichas técnicas y deben interpretarse según cada indicación.</p></details></div>';
 }
 function refreshUnifiedTreatment(){
  if(!document.querySelector('.unified-treatment'))return;
@@ -711,19 +770,14 @@ function refreshUnifiedTreatment(){
  replace('unified-proposal',unifiedProposalResult(p,m));
  replace('unified-follow',unifiedFollow(p,m));
  const v=document.getElementById('unified-vitals-state');if(v)v.textContent=d.missing.length?'Pendientes · '+d.missing.length:!d.labsConfirmed?'Confirmar vigencia':'Registradas';
+ refreshTreatmentFlowButton(p,m);
  const s=document.getElementById('unified-med-state');if(s)s.textContent=m.active.length+' registrada'+(m.active.length===1?'':'s')+(m.reconciled?' · Confirmada':' · Pendiente de revisión');
 }
 function generateTreatmentProposal(){
- proposalRequested=true;
- refreshUnifiedTreatment();
- const p=treatmentProposal(clinicalContext),m=medicationSummary(clinicalContext),d=p.missingData;
- // Display the result of the current motor, never a frozen or bypassed decision.
+ proposalRequested=true;refreshUnifiedTreatment();
+ const p=treatmentProposal(clinicalContext);
  if(p.status==='urgent'){focusProposalSection('unified-urgent');return;}
- if(p.status!=='conditional'&&p.status!=='congested'){
-  if(d?.profileFields.length||d?.confirmLabs){openTreatmentPanel('treatment-vitals');return;}
-  if(d?.medRows.length||d?.confirmMedication||d?.reviewMedication){openTreatmentPanel('treatment-medication',d.medRows[0]?.id);return;}
-  focusProposalSection('unified-blockers');return;
- }
+ if(p.status!=='conditional'&&p.status!=='congested'){focusProposalSection('unified-blockers');return;}
  focusProposalSection('unified-proposal');
 }
 function focusProposalSection(id){
@@ -732,6 +786,7 @@ function focusProposalSection(id){
 }
 function openTreatmentPanel(name,id){
  const panel=document.querySelector('[data-panel="'+name+'"]');if(!panel)return;
+ const step=Object.keys(treatmentPanels).find(k=>treatmentPanels[k]===name);if(step)openTreatmentStep(step,{scroll:false});
  panel.open=true;
  let target=panel.querySelector(':scope > summary');
  if(id){const row=panel.querySelector('[data-med-row="'+id+'"]');if(row){row.open=true;const context=row.querySelector('[data-panel="med-context-'+id+'"]');if(context&&medicationEntryComplete(medicationSummary(clinicalContext),id))context.open=true;target=row.querySelector(':scope > summary');}}
@@ -762,6 +817,7 @@ function replacePanelContent(root,html){
  root.innerHTML=html;restorePanels(root,state);window.scrollTo(x,y);
 }
 function render(focus=false){
+ if(focus&&/^#ic\/tratamiento(?:\/|$)/.test(location.hash))treatmentFlowStep=treatmentInitialStep();
  const state=focus?null:capturePanels(app),x=window.scrollX,y=window.scrollY;
  const active=!focus&&app.contains(document.activeElement)?document.activeElement:null;
  const focusKey=active&&active.matches('button,input,select,summary')?JSON.stringify([active.tagName,[...active.attributes].filter(a=>a.name.startsWith('data-')||['name','value'].includes(a.name)).map(a=>[a.name,a.value]),active.tagName==='SUMMARY'?active.parentElement?.dataset.panel:null]):null;
@@ -777,7 +833,10 @@ function render(focus=false){
  window.scrollTo(x,y);
 }
 function go(hash){if(!/^ic\/clasificacion(?:\/|$)/.test(hash))proposalReturn=false;if(location.hash==='#'+hash||(!hash&&!location.hash))render(true);else location.hash=hash;}
-app.addEventListener('click',event=>{const btn=event.target.closest('button[data-action]');if(!btn)return;switch(btn.dataset.action){case 'situation-edit':go('ic/clasificacion/situacion');break;case 'situation-result':go('ic/clasificacion/situacion/conclusion');break;
+app.addEventListener('click',event=>{
+ const summary=event.target.closest('summary');
+ if(summary&&document.querySelector('.unified-treatment')&&summary.parentElement?.matches('details')){const step=Object.keys(treatmentPanels).find(k=>treatmentPanels[k]===summary.parentElement.dataset.panel);if(step&&!summary.parentElement.open){event.preventDefault();openTreatmentStep(step,{scroll:false});return;}}
+ const btn=event.target.closest('button[data-action]');if(!btn)return;switch(btn.dataset.action){case 'situation-edit':go('ic/clasificacion/situacion');break;case 'situation-result':go('ic/clasificacion/situacion/conclusion');break;
  case 'situation-select':{const key=btn.dataset.situationKey,value=btn.dataset.situationValue;const wasRecovered=!!btn.closest('.situation-recovered');clinicalContext=setSituation(clinicalContext,key,value);render();const d=document.querySelector('.situation-recovered');if(d&&!wasRecovered&&['perfusion','worsening'].includes(key)&&value!=='unknown')d.open=true;const target=document.querySelector('[data-situation-key="'+key+'"][data-situation-value="'+value+'"]');if(target)target.focus({preventScroll:true});break;}case 'phenotype-edit':go('ic/clasificacion/fenotipo');break;
  case 'phenotype-history':case 'phenotype-select':{
  if(document.querySelector('[data-echo-input][aria-invalid="true"]'))break;
@@ -786,7 +845,7 @@ app.addEventListener('click',event=>{const btn=event.target.closest('button[data
  }case 'phenotype-result':{
  let valid=true;for(const field of document.querySelectorAll('[data-echo-input]')){const before=clinicalContext;clinicalContext=setEcho(clinicalContext,field.dataset.echoInput,field.value);const invalid=before===clinicalContext;field.setAttribute('aria-invalid',String(invalid));const err=field.closest('label').querySelector('.np-error');if(err)err.textContent=invalid?'Valor inválido':'';if(invalid)valid=false;}
  if(valid)go('ic/clasificacion/fenotipo/conclusion');else{const first=document.querySelector('[data-echo-input][aria-invalid="true"]');if(first){const details=first.closest('details');if(details)details.open=true;first.focus();}}break;
- }case 'stage-edit':go('ic/clasificacion/estadio');break;case 'stage-result':go('ic/clasificacion/estadio/conclusion');break;case 'stage-select':{clinicalContext=setStageAssessment(clinicalContext,btn.dataset.stageKey,btn.dataset.stageValue);render();const target=document.querySelector('[data-stage-key="'+btn.dataset.stageKey+'"][data-stage-value="'+btn.dataset.stageValue+'"]');if(target)target.focus({preventScroll:true});break;}case 'proposal-open-renal':{const panel=document.querySelector('[data-panel="proposal-renal-shared"]');if(panel){panel.open=true;panel.querySelector(':scope > summary')?.focus({preventScroll:true});panel.scrollIntoView({block:'start'});}break;}case 'proposal-classification':{const section=btn.dataset.section;if(['estadio','fenotipo','nyha','situacion','evolucion','conclusion'].includes(section)){proposalReturn=true;go('ic/clasificacion/'+section);}break;}case 'proposal-return':{proposalReturn=false;go('ic/tratamiento');break;}case 'arm-open-history':{const outer=document.querySelector('[data-panel="treatment-medication"]'),panel=document.querySelector('[data-panel="arm-interruption"]');if(outer&&panel){outer.open=true;panel.open=true;panel.querySelector('summary')?.scrollIntoView({block:'start'});}break;}case 'sglt2-open-history':{const outer=document.querySelector('[data-panel="treatment-medication"]'),panel=document.querySelector('[data-panel="sglt2-interruption"]');if(outer&&panel){outer.open=true;panel.open=true;panel.querySelector('summary')?.scrollIntoView({block:'start'});}break;}case 'sglt2-clear-history':{clinicalContext=clearSglt2Interruption(clinicalContext);render();break;}case 'arm-clear-history':{clinicalContext=clearArmInterruption(clinicalContext);render();break;}case 'renal-done':{const panel=document.querySelector('[data-panel="proposal-renal-shared"]');if(panel&&renalContext(clinicalContext).coreReady)panel.open=false;break;}case 'generate-proposal':generateTreatmentProposal();break;case 'unified-open':{if(['treatment-vitals','treatment-medication'].includes(btn.dataset.target))openTreatmentPanel(btn.dataset.target);break;}case 'unified-vitals-done':{const d=treatmentSafetyData(clinicalContext);const panel=document.querySelector('[data-panel="treatment-vitals"]');if(panel&&!d.missing.length&&d.labsConfirmed&&!d.pressureDiscordant)panel.open=false;else document.querySelector('[data-therapy-input][aria-invalid="true"]')?.focus();break;}case 'proposal-edit-medication':{openTreatmentPanel('treatment-medication',btn.dataset.medId);break;}case 'renal-stable':{clinicalContext=setRenalContext(clinicalContext,'stable',btn.dataset.renalValue);render();break;}case 'transition-choice':{clinicalContext=setArniTransitionField(clinicalContext,btn.dataset.transitionId,'noOverlap',btn.dataset.transitionValue);render();break;}case 'therapy-risk':{clinicalContext=setTherapyRisk(clinicalContext,btn.dataset.riskKey,btn.dataset.riskValue);render();break;}case 'med-choice':{
+ }case 'stage-edit':go('ic/clasificacion/estadio');break;case 'stage-result':go('ic/clasificacion/estadio/conclusion');break;case 'stage-select':{clinicalContext=setStageAssessment(clinicalContext,btn.dataset.stageKey,btn.dataset.stageValue);render();const target=document.querySelector('[data-stage-key="'+btn.dataset.stageKey+'"][data-stage-value="'+btn.dataset.stageValue+'"]');if(target)target.focus({preventScroll:true});break;}case 'proposal-open-renal':{const panel=document.querySelector('[data-panel="proposal-renal-shared"]');if(panel){panel.open=true;panel.querySelector(':scope > summary')?.focus({preventScroll:true});panel.scrollIntoView({block:'start'});}break;}case 'proposal-classification':{const section=btn.dataset.section;if(['estadio','fenotipo','nyha','situacion','evolucion','conclusion'].includes(section)){proposalReturn=true;go('ic/clasificacion/'+section);}break;}case 'proposal-return':{proposalReturn=false;go('ic/tratamiento');break;}case 'arm-open-history':{const outer=document.querySelector('[data-panel="treatment-medication"]'),panel=document.querySelector('[data-panel="arm-interruption"]');if(outer&&panel){openTreatmentStep('medication',{scroll:false});panel.open=true;panel.querySelector('summary')?.scrollIntoView({block:'start'});}break;}case 'sglt2-open-history':{const outer=document.querySelector('[data-panel="treatment-medication"]'),panel=document.querySelector('[data-panel="sglt2-interruption"]');if(outer&&panel){openTreatmentStep('medication',{scroll:false});panel.open=true;panel.querySelector('summary')?.scrollIntoView({block:'start'});}break;}case 'sglt2-clear-history':{clinicalContext=clearSglt2Interruption(clinicalContext);render();break;}case 'arm-clear-history':{clinicalContext=clearArmInterruption(clinicalContext);render();break;}case 'renal-done':{const panel=document.querySelector('[data-panel="proposal-renal-shared"]');if(panel&&renalContext(clinicalContext).coreReady)panel.open=false;break;}case 'treatment-profile-open':{openTreatmentStep('profile',{scroll:false});const key={estadio:'stage',fenotipo:'phenotype',nyha:'nyha',situacion:'situation'}[btn.dataset.section];const panel=key&&document.querySelector('[data-panel="flow-profile-'+key+'"]');const target=panel?.querySelector('summary')||document.querySelector('[data-panel="treatment-profile-input"] > summary');if(panel)panel.open=true;target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});break;}case 'generate-proposal':advanceTreatment();break;case 'unified-open':{if(['treatment-vitals','treatment-medication'].includes(btn.dataset.target))openTreatmentPanel(btn.dataset.target);break;}case 'unified-vitals-done':{const d=treatmentSafetyData(clinicalContext);const panel=document.querySelector('[data-panel="treatment-vitals"]');if(panel&&!d.missing.length&&d.labsConfirmed&&!d.pressureDiscordant)panel.open=false;else document.querySelector('[data-therapy-input][aria-invalid="true"]')?.focus();break;}case 'proposal-edit-medication':{openTreatmentPanel('treatment-medication',btn.dataset.medId);break;}case 'renal-stable':{clinicalContext=setRenalContext(clinicalContext,'stable',btn.dataset.renalValue);render();break;}case 'transition-choice':{clinicalContext=setArniTransitionField(clinicalContext,btn.dataset.transitionId,'noOverlap',btn.dataset.transitionValue);render();break;}case 'therapy-risk':{clinicalContext=setTherapyRisk(clinicalContext,btn.dataset.riskKey,btn.dataset.riskValue);render();break;}case 'med-choice':{
  const id=btn.dataset.medId,key=btn.dataset.medField,value=btn.dataset.medValue,wasComplete=medicationEntryComplete(medicationSummary(clinicalContext),id);
  clinicalContext=key==='quick-dose'?setMedicationQuickDose(clinicalContext,id,value):key==='absence-reason'?setAbsenceReason(clinicalContext,id,value):setMedicationField(clinicalContext,id,key,value);
  render();

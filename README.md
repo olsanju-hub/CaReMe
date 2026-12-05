@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.112. ARM e iSGLT2: antecedentes de suspensión y referencias de reintroducción integrados; continuar ajustes, interrupciones y reintroducción de diuréticos de asa. Trabajo en la aplicación habitual.**
+**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.113 (flujo de entrada simplificado, pendiente de comprobación y publicación). ARM e iSGLT2 conservados; continuar diuréticos de asa tras comprobar la experiencia de entrada. Trabajo en la aplicación habitual.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,7 +11,7 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz | v0.112 (registro de suspensión y referencia de reintroducción de iSGLT2; conserva ARM) |
+| Versión de interfaz | v0.113 candidata: perfil, constantes/analítica, medicación y propuesta en un recorrido; motor clínico sin cambios. |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `feat/prototipo-interfaz` (publicación habitual); sincronizar `main`. Rama `audit/ic-validacion-clinica` conservada únicamente como historial. |
 | Integración | [PR #12](https://github.com/olsanju-hub/CaReMe/pull/12) fusionada en rama publicada (`6aa93a693a9b2d4b402d7da75affcd81679c7bb8`); [PR #4](https://github.com/olsanju-hub/CaReMe/pull/4) fusionada en main (`590dc188486da8c18734159c2546dccab03c9805`); [PR #13](https://github.com/olsanju-hub/CaReMe/pull/13) fusionada en rama publicada (`f94a132e055acccab8e6bf51531dc297ce8fb444`) |
@@ -38,6 +38,10 @@ El titular acepta un enlace separado para evaluar la interfaz en iPhone. Se ha c
 - Alias de rama devuelto por Vercel: https://cahreme-pruebas-git-audit-ic-valid-592921-olsanju-hubs-projects.vercel.app . Confirmar SHA y estado de cada nuevo despliegue antes de presentarlo como actualizado.
 - Compilación con Node 22 y `npm run check`: 124/124 pruebas y sintaxis superadas según logs Vercel. El directorio de salida contiene los recursos estáticos de la app, no el registro clínico ni los PDF. Configurado filtro de compilación para la rama de auditoría; futuras actualizaciones automáticas requieren verificar su resultado real.
 - El primer test de navegador de v0.105 falló por timeout al desaparecer una confirmación tras el clic. La corrección del test figura en la rama; resultado de repetición todavía no verificado. El despliegue se ofrece exclusivamente para probar con casos ficticios, no para uso asistencial. No se ha comprobado el acceso real desde el iPhone del titular.
+
+### Cambio de interfaz v0.113 (05/12/2026)
+
+Aprobado por el titular: sustituir los saltos entre pantallas por perfil clínico editable dentro de Tratamiento, constantes y analítica, medicación, y propuesta. Una acción principal indica el siguiente paso; la confirmación de datos completos cierra el bloque y abre el siguiente. Los bloqueos enlazan directamente con su dato. No se infiere ausencia ni normalidad de datos no registrados. El motor y la farmacoteca se conservan sin modificaciones. Candidata pendiente de CI y publicación.
 
 ## 2. Instrucciones permanentes de desarrollo
 
@@ -214,4 +218,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.112. CI nativo 135/135, navegador y Pages confirmados; PR #14 integrada; HTTP servido por comprobar. Siguiente: diuréticos de asa (furosemida/torasemida), ajuste según congestión, hipovolemia, PA, función renal, sodio, potasio, tolerancia y referencia por presentación; no crear otra pantalla ni extrapolar equivalencias sin fuente. ARM: registro y referencias específicas integrados, un antecedente por sesión, sin historial persistente ni reinicio automático; otras causas requieren reevaluación. Tratamiento es una única pantalla con botón de generación; no duplicar formularios ni utilizar entorno separado. Mantener comprobaciones técnicas y alcance educativo; validación clínica independiente pendiente. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.113 candidata; última publicación verificada v0.112 (CI nativo 135/135, navegador y Pages confirmados; PR #14 integrada; HTTP servido por comprobar). Comprobar primero v0.113; siguiente: diuréticos de asa (furosemida/torasemida), ajuste según congestión, hipovolemia, PA, función renal, sodio, potasio, tolerancia y referencia por presentación; no crear otra pantalla ni extrapolar equivalencias sin fuente. ARM: registro y referencias específicas integrados, un antecedente por sesión, sin historial persistente ni reinicio automático; otras causas requieren reevaluación. Tratamiento es una única pantalla con cuatro pasos y acción principal contextual; clasificación editable sin salir, confirmaciones explícitas y datos desconocidos conservados; motor y alertas no modificados; no duplicar formularios ni utilizar entorno separado. Mantener comprobaciones técnicas y alcance educativo; validación clínica independiente pendiente. Actualizar README al finalizar cada bloque.
