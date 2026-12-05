@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento. v0.111 verificada en navegador; v0.112 (iSGLT2 suspendido y referencia de reintroducción) preparada para CI; no publicada hasta verificar pruebas. Siguiente: diuréticos tras cerrar comprobaciones.**
+**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.112. ARM e iSGLT2: antecedentes de suspensión y referencias de reintroducción integrados; continuar ajustes, interrupciones y reintroducción de diuréticos de asa. Trabajo en la aplicación habitual.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,13 +11,13 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz | v0.111 (registro de suspensión y referencias de reinicio de ARM) |
+| Versión de interfaz | v0.112 (registro de suspensión y referencia de reintroducción de iSGLT2; conserva ARM) |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `feat/prototipo-interfaz` (publicación habitual); sincronizar `main`. Rama `audit/ic-validacion-clinica` conservada únicamente como historial. |
 | Integración | [PR #12](https://github.com/olsanju-hub/CaReMe/pull/12) fusionada en rama publicada (`6aa93a693a9b2d4b402d7da75affcd81679c7bb8`); [PR #4](https://github.com/olsanju-hub/CaReMe/pull/4) fusionada en main (`590dc188486da8c18734159c2546dccab03c9805`); [PR #13](https://github.com/olsanju-hub/CaReMe/pull/13) fusionada en rama publicada (`f94a132e055acccab8e6bf51531dc297ce8fb444`) |
-| Último corte de código verificado íntegramente (CI) | `24e536707cb9d23359ba26cebdd5e74f00b0b440` (v0.110; Node 131/131 y Chromium/WebKit success) |
+| Último corte de código verificado íntegramente (CI) | `2df79abaa3df911cf82f00e0ebd59790496846c1` (v0.112; [Node 135/135](https://github.com/olsanju-hub/CaReMe/actions/runs/47572015083), [Chromium/WebKit success](https://github.com/olsanju-hub/CaReMe/actions/runs/47572015042)); PR #14 fusionada `34527c3ee6e444018e6f898c9fc4e4465efb6c32`, árbol idéntico. |
 | Corte v0.111 implementado | `adb796dd48cd9e0ca7e009921e09f3b2596d01dc` (CI nativo 133/133 y Pages success; [navegador success](https://github.com/olsanju-hub/CaReMe/actions/runs/46301480222)) |
-| Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); rama publicada contiene v0.111. [Despliegue Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/46301480159); servido HTTP aún no comprobado |
+| Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); rama publicada v0.112. [Despliegue Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47572243386); contenido servido HTTP no verificable desde esta sesión. |
 | Entorno independiente histórico (no utilizar para nuevos cambios) | [CaHReMe v0.108](https://cahreme-pruebas-lhze45mmo-olsanju-hubs-projects.vercel.app), Vercel READY, commit `24cf7365f8628f5ecd3a9967808eb0767233a15f`. Acceso protegido. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
 
@@ -92,8 +92,8 @@ La v0.102 superó CI nativo y Chromium/WebKit. En v0.103 se añade, solo dentro 
 
 ### Siguiente intervención, en orden
 
-1. v0.111: registro y referencias de reintroducción de ARM integrados; CI nativo 133/133 y Pages success. Navegador success confirmado. v0.112 candidata incorpora antecedente iSGLT2, cetonas, causa y referencia contextual; verificar CI antes de integrar. Después diuréticos.
-2. Continuar los ajustes, interrupciones y reintroducciones específicas por fármaco, reutilizando el nuevo contexto renal. Priorizar ARM (eplerenona/finerenona/espironolactona según presentación e indicación) y después iSGLT2 y diuréticos; no convertir referencia inicial ni límite de ficha en decisión automática. Completar captura pertinente de basal de finerenona y criterios de reinicio. No crear un formulario general.
+1. v0.111: registro y referencias de reintroducción de ARM integrados; CI nativo 133/133 y Pages success. Navegador success confirmado. v0.112 incorpora antecedente iSGLT2, cetonas, causa y referencia contextual; CI superada y PR #14 integrada. Continuar diuréticos.
+2. Continuar los ajustes, interrupciones y reintroducciones específicas por fármaco, reutilizando el nuevo contexto renal. ARM e iSGLT2 ya cuentan con registro contextual de suspensión; priorizar ahora diuréticos de asa; no convertir referencia inicial ni límite de ficha en decisión automática. Completar captura pertinente de basal de finerenona y criterios de reinicio. No crear un formulario general.
 3. Revisar la interfaz y el resultado individualizado con casos ficticios representativos, mantener el diseño aprobado. La planificación temporal de transición a ARNI ya está implementada; falta completar la elección individualizada de dosis y demás criterios de elegibilidad cuando se disponga de fuentes y datos suficientes.
 4. Verificar escenarios positivos, negativos, límites, privacidad y regresiones. Actualizar README y registro clínico técnico. Cerrar el asistente funcional solo al satisfacer criterios de aceptación; no confundirlo con autorización de uso clínico.
 
@@ -144,7 +144,7 @@ Antes de modificar, comprobar rama y estado actual. Si existen cambios posterior
 
 ## 7. Validación y pendientes técnicos/clínicos
 
-Último corte con CI integral confirmado: `24cf7365f8628f5ecd3a9967808eb0767233a15f` (v0.108; Node 125/125 y navegador success).
+Último corte con CI integral confirmado: `2df79abaa3df911cf82f00e0ebd59790496846c1` (v0.112; Node 135/135 y navegador success). Integrado en `34527c3e` con árbol idéntico.
 
 | Control | Resultado al 28/11/2026 |
 | --- | --- |
@@ -201,7 +201,7 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 | 29/11/2026 · 23 | v0.110: ARM activos. Eplerenona: tabla y límites de CrCl e indicación. Finerenona: tablas según IC/ERC-DM2, FG previo/inicial y control tras ajuste. Aldactone: criterio de interrupción por K/creatinina de ficha. Tarjetas con requisitos en contexto, no nuevas pantallas ni órdenes automáticas. | Motor 9364fe21; UI 93e56b97; pruebas a47334cf/7eb17b4d/24e53670. 114/114 aisladas antes de actualizar fechas; [CI nativo success](https://github.com/olsanju-hub/CaReMe/actions/runs/46258149557), [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/46258149217), [navegador success](https://github.com/olsanju-hub/CaReMe/actions/runs/46258149614); registro clínico 3036302b. Flujo de reintroducción incorporado en siguiente hito |
 | 29/11/2026 · 24 | v0.111: antecedente ARM suspendido independiente de lista activa, causa, fecha, analítica posterior, revisión e invalidación al cambiar contexto. Referencias de reinicio eplerenona y finerenona según ficha; espironolactona y motivos distintos de hiperpotasemia se remiten a reevaluación individualizada. No reinicio automático. Campos pertinentes y enlace directo a analítica compartida. | Motor 5eb4492c/abae38c4; UI 3fc94b8f/d1078ef7; tests 88242e37/913ea0da/adb796dd. [133/133 pruebas nativas](https://github.com/olsanju-hub/CaReMe/actions/runs/46301480244), [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/46301480159), [navegador success](https://github.com/olsanju-hub/CaReMe/actions/runs/46301480222); registro clínico d6c2ffc5. Siguiente iSGLT2 |
 
-| 05/12/2026 · 25 | Confirmado navegador v0.111 (run 46301480222 success) y ramas sincronizadas cc18a784. v0.112 preparada: registro iSGLT2 suspendido y referencia de reintroducción tras cirugía/enfermedad grave o CAD, basada en CIMA 90837/90783; sin reinicio automático. | Equipo local desconectado; verificación CI pendiente. GitHub Pages permanece v0.111 hasta integrar. |
+| 05/12/2026 · 25 | Confirmado navegador v0.111 (run 46301480222 success) y ramas sincronizadas cc18a784. v0.112 implementada: registro iSGLT2 suspendido y referencia de reintroducción tras cirugía/enfermedad grave o CAD, basada en CIMA 90837/90783; sin reinicio automático. | Equipo local desconectado; CI de PR #14: 135/135 y navegador success; integración `34527c3e`, main sincronizada. [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47572243386); HTTP servido por comprobar. |
 
 ## 9. Protocolo de actualización y relevo de chat
 
@@ -214,4 +214,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.111. Navegador v0.111 confirmado; HTTP de Pages pendiente. Verificar CI de v0.112 (interrupción/reintroducción iSGLT2), integrar en ambas ramas tras éxito y comprobar publicación; después diuréticos. ARM: registro y referencias específicas integrados, un antecedente por sesión, sin historial persistente ni reinicio automático; otras causas requieren reevaluación. Tratamiento es una única pantalla con botón de generación; no duplicar formularios ni utilizar entorno separado. Mantener comprobaciones técnicas y alcance educativo; validación clínica independiente pendiente. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.112. CI nativo 135/135, navegador y Pages confirmados; PR #14 integrada; HTTP servido por comprobar. Siguiente: diuréticos de asa (furosemida/torasemida), ajuste según congestión, hipovolemia, PA, función renal, sodio, potasio, tolerancia y referencia por presentación; no crear otra pantalla ni extrapolar equivalencias sin fuente. ARM: registro y referencias específicas integrados, un antecedente por sesión, sin historial persistente ni reinicio automático; otras causas requieren reevaluación. Tratamiento es una única pantalla con botón de generación; no duplicar formularios ni utilizar entorno separado. Mantener comprobaciones técnicas y alcance educativo; validación clínica independiente pendiente. Actualizar README al finalizar cada bloque.
