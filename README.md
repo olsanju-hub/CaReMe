@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.114 candidata (retorno directo desde Clasificación; pendiente de CI y publicación). ARM e iSGLT2 conservados; continuar diuréticos de asa tras comprobar la experiencia de entrada. Trabajo en la aplicación habitual.**
+**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.114 publicada (retorno directo desde Clasificación verificado). ARM e iSGLT2 conservados; continuar diuréticos de asa tras comprobar la experiencia de entrada. Trabajo en la aplicación habitual.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,13 +11,13 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz | v0.114 candidata: retorno directo desde Clasificación, conserva v0.113: perfil, constantes/analítica, medicación y propuesta en un recorrido; motor clínico sin cambios. |
+| Versión de interfaz | v0.114: retorno directo desde Clasificación, conserva v0.113: perfil, constantes/analítica, medicación y propuesta en un recorrido; motor clínico sin cambios. |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `feat/prototipo-interfaz` (publicación habitual); sincronizar `main`. Rama `audit/ic-validacion-clinica` conservada únicamente como historial. |
 | Integración | [PR #12](https://github.com/olsanju-hub/CaReMe/pull/12) fusionada en rama publicada (`6aa93a693a9b2d4b402d7da75affcd81679c7bb8`); [PR #4](https://github.com/olsanju-hub/CaReMe/pull/4) fusionada en main (`590dc188486da8c18734159c2546dccab03c9805`); [PR #13](https://github.com/olsanju-hub/CaReMe/pull/13) fusionada en rama publicada (`f94a132e055acccab8e6bf51531dc297ce8fb444`) |
-| Último corte de código verificado íntegramente (CI) | `0dcc194d6b426d8238d6036d898c55c011e48ca8` (v0.113; [Node 135/135](https://github.com/olsanju-hub/CaReMe/actions/runs/47575942679), [Chromium/WebKit success](https://github.com/olsanju-hub/CaReMe/actions/runs/47575942709)); PR #15 fusionada `2cc57a3cd667661e649eadaad68dc72b5c1c6860`, árbol idéntico. Corte v0.112 histórico: 2df79aba, PR #14, [CI](https://github.com/olsanju-hub/CaReMe/actions/runs/47572015083), [navegador](https://github.com/olsanju-hub/CaReMe/actions/runs/47572015042). |
+| Último corte de código verificado íntegramente (CI) | `9404696e6a6c347c3955472338e6fb18946285c2` (v0.114; [Node 136/136](https://github.com/olsanju-hub/CaReMe/actions/runs/47576848440), [Chromium/WebKit success](https://github.com/olsanju-hub/CaReMe/actions/runs/47576848527)); PR #16 fusionada `8e00f10050a2eb079bc28f7563360b5f8e303fa5`, árbol idéntico. Corte v0.113 histórico 0dcc194d, PR #15 ([CI](https://github.com/olsanju-hub/CaReMe/actions/runs/47575942679), [navegador](https://github.com/olsanju-hub/CaReMe/actions/runs/47575942709)); v0.112 histórico 2df79aba, PR #14. |
 | Corte v0.111 implementado | `adb796dd48cd9e0ca7e009921e09f3b2596d01dc` (CI nativo 133/133 y Pages success; [navegador success](https://github.com/olsanju-hub/CaReMe/actions/runs/46301480222)) |
-| Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); v0.113. [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47576040870); HTTP comprobado: HTML v113, app.mjs idéntico y caché v0-113. v0.112 histórico: [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47572243386). |
+| Aplicación publicada | [CaReMe](https://olsanju-hub.github.io/CaReMe/); v0.114. [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47577050606); HTTP comprobado: HTML v114, app.mjs idéntico, caché v0-114. v0.113 histórico: [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47576040870). |
 | Entorno independiente histórico (no utilizar para nuevos cambios) | [CaHReMe v0.108](https://cahreme-pruebas-lhze45mmo-olsanju-hubs-projects.vercel.app), Vercel READY, commit `24cf7365f8628f5ecd3a9967808eb0767233a15f`. Acceso protegido. |
 | Alcance actual | Prototipo educativo con casos ficticios; no validado para decisiones asistenciales |
 
@@ -45,7 +45,7 @@ Aprobado por el titular: sustituir los saltos entre pantallas por perfil clínic
 
 ### Corrección v0.114 (05/12/2026)
 
-El titular refiere que la portada de Clasificación puede quedar sin acceso directo a Tratamiento si pierde el contexto de origen. Se añade acceso visible en la portada y en la conclusión cuando la acción clínica principal no es Tratamiento; se conserva la navegación contextual previa. Navegar a Tratamiento no modifica las condiciones para generar propuestas ni la prioridad urgente. Datos de la sesión intactos. Pendiente CI/publicación.
+El titular refiere que la portada de Clasificación puede quedar sin acceso directo a Tratamiento si pierde el contexto de origen. Se añade acceso visible en la portada y en la conclusión cuando la acción clínica principal no es Tratamiento; se conserva la navegación contextual previa. Navegar a Tratamiento no modifica las condiciones para generar propuestas ni la prioridad urgente. Datos de la sesión intactos. CI 136/136, Chromium/WebKit y Pages superados; HTTP confirmado, pendiente valoración del titular.
 
 ## 2. Instrucciones permanentes de desarrollo
 
@@ -152,7 +152,7 @@ Antes de modificar, comprobar rama y estado actual. Si existen cambios posterior
 
 ## 7. Validación y pendientes técnicos/clínicos
 
-Último corte con CI integral confirmado: `0dcc194d6b426d8238d6036d898c55c011e48ca8` (v0.113; Node 135/135 y navegador success). Integrado en `2cc57a3cd667661e649eadaad68dc72b5c1c6860` con árbol idéntico; corte v0.112 histórico 2df79aba, integrado en 34527c3e.
+Último corte con CI integral confirmado: `9404696e6a6c347c3955472338e6fb18946285c2` (v0.114; Node 136/136 y navegador success). Integrado en `8e00f10050a2eb079bc28f7563360b5f8e303fa5` con árbol idéntico; corte v0.113 histórico 0dcc194d, integrado en 2cc57a3c.
 
 | Control | Resultado al 28/11/2026 |
 | --- | --- |
@@ -213,6 +213,8 @@ Las entradas del 28/11/2026 reconstruyen el orden de las intervenciones document
 
 | 05/12/2026 · 26 | v0.113: recorrido guiado de Tratamiento IC; perfil inline, avances explícitos, reapertura contextual, confirmaciones sin cambiar reglas clínicas. | PR #15, `0dcc194d6b426d8238d6036d898c55c011e48ca8`, [135/135](https://github.com/olsanju-hub/CaReMe/actions/runs/47575942679), [Chromium/WebKit success](https://github.com/olsanju-hub/CaReMe/actions/runs/47575942709); integración `2cc57a3cd667661e649eadaad68dc72b5c1c6860`, árbol idéntico, main sincronizada. [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47576040870); HTTP v0.113 confirmado. Pendiente prueba del titular. |
 
+| 05/12/2026 · 27 | v0.114: tras aviso del titular desde iPhone, botón de vuelta a Tratamiento en Clasificación y conclusión si el siguiente paso clínico es otro. | PR #16; `9404696e6a6c347c3955472338e6fb18946285c2`, [136/136](https://github.com/olsanju-hub/CaReMe/actions/runs/47576848440), [Chromium/WebKit success](https://github.com/olsanju-hub/CaReMe/actions/runs/47576848527); integración `8e00f10050a2eb079bc28f7563360b5f8e303fa5`, [Pages success](https://github.com/olsanju-hub/CaReMe/actions/runs/47577050606); HTTP comprobado, ramas sincronizadas. Sin cambio del motor. |
+
 ## 9. Protocolo de actualización y relevo de chat
 
 Al terminar cada intervención que cambie el proyecto:
@@ -224,4 +226,4 @@ Al terminar cada intervención que cambie el proyecto:
 5. Si surge un impedimento, consignar el dato o acción necesarios para resolverlo. No prometer ejecución de fondo sin una tarea activa verificable.
 6. Dejar una instrucción concreta de continuidad que no dependa de la memoria del chat. Una nueva conversación debe seguir ese punto, no reiniciar auditorías ni volver a pedir decisiones ya registradas.
 
-**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.113 publicada, PR #15 integrada, CI 135/135 y navegador/Pages success, HTTP confirmado. Pendiente valoración del flujo por el titular; siguiente: diuréticos de asa (furosemida/torasemida), ajuste según congestión, hipovolemia, PA, función renal, sodio, potasio, tolerancia y referencia por presentación; no crear otra pantalla ni extrapolar equivalencias sin fuente. ARM: registro y referencias específicas integrados, un antecedente por sesión, sin historial persistente ni reinicio automático; otras causas requieren reevaluación. Tratamiento es una única pantalla con cuatro pasos y acción principal contextual; clasificación editable sin salir, confirmaciones explícitas y datos desconocidos conservados; motor y alertas no modificados; no duplicar formularios ni utilizar entorno separado. Mantener comprobaciones técnicas y alcance educativo; validación clínica independiente pendiente. Actualizar README al finalizar cada bloque.
+**Instrucción de continuidad vigente:** trabajar directamente en `feat/prototipo-interfaz` (rama publicada de GitHub Pages), sincronizando `main`, sobre v0.114 publicada, PR #16 integrada, CI 136/136 y navegador/Pages success, HTTP confirmado. Retorno directo desde Clasificación independiente de la recomendación clínica. Pendiente valoración del flujo por el titular; siguiente: diuréticos de asa (furosemida/torasemida), ajuste según congestión, hipovolemia, PA, función renal, sodio, potasio, tolerancia y referencia por presentación; no crear otra pantalla ni extrapolar equivalencias sin fuente. ARM: registro y referencias específicas integrados, un antecedente por sesión, sin historial persistente ni reinicio automático; otras causas requieren reevaluación. Tratamiento es una única pantalla con cuatro pasos y acción principal contextual; clasificación editable sin salir, confirmaciones explícitas y datos desconocidos conservados; motor y alertas no modificados; no duplicar formularios ni utilizar entorno separado. Mantener comprobaciones técnicas y alcance educativo; validación clínica independiente pendiente. Actualizar README al finalizar cada bloque.
