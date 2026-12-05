@@ -578,7 +578,9 @@ try{
     await nyp.locator('.class-treatment-return').click();await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
     assert.match(await nyp.locator('.treatment-profile').innerText(),/37 %/);
     assert.equal(await nyp.locator('[data-therapy-input="egfr"]').inputValue(),'65');
-    assert.match(await nyp.locator('[data-med-row="extra-1"]').innerText(),/Bisoprolol/);
+    const resumedMed=nyp.locator('[data-panel="treatment-medication"]');
+    if(!await resumedMed.evaluate(e=>e.open))await resumedMed.locator(':scope > summary').click();
+    assert.match(await nyp.locator('[data-med-row="extra-1"] > summary').innerText(),/Bisoprolol/);
     await nyp.evaluate(()=>{location.hash='ic/clasificacion/situacion';});
     await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
     await nyp.locator('[data-situation-key="congestion"][data-situation-value="yes"]').click();
