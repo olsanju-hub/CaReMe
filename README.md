@@ -2,7 +2,7 @@
 
 PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abordaje cardiorrenal-hepatometabólico. Se conserva la portada aprobada y se reconstruyen los módulos clínicos por patologías. La primera patología es insuficiencia cardiaca (IC).
 
-**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.113 (flujo de entrada simplificado, publicado y comprobado técnicamente). ARM e iSGLT2 conservados; continuar diuréticos de asa tras comprobar la experiencia de entrada. Trabajo en la aplicación habitual.**
+**Actualizado: 05/12/2026. Punto de reanudación: IC → Tratamiento, v0.114 candidata (retorno directo desde Clasificación; pendiente de CI y publicación). ARM e iSGLT2 conservados; continuar diuréticos de asa tras comprobar la experiencia de entrada. Trabajo en la aplicación habitual.**
 
 > Este README es el documento operativo vivo del proyecto. No es una guía clínica ni una certificación. Ante un nuevo chat, leerlo antes de modificar código. El historial y las pruebas permiten continuar sin repetir una auditoría general. Solo reabrir comprobaciones concretas cuando exista una nueva fuente, una modificación de reglas, un fallo o una discrepancia relevante.
 
@@ -11,7 +11,7 @@ PWA de apoyo a la decisión clínica para Atención Primaria, centrada en el abo
 | Elemento | Estado |
 | --- | --- |
 | Repositorio | [olsanju-hub/CaReMe](https://github.com/olsanju-hub/CaReMe) |
-| Versión de interfaz | v0.113: perfil, constantes/analítica, medicación y propuesta en un recorrido; motor clínico sin cambios. |
+| Versión de interfaz | v0.114 candidata: retorno directo desde Clasificación, conserva v0.113: perfil, constantes/analítica, medicación y propuesta en un recorrido; motor clínico sin cambios. |
 | Rama del prototipo | `feat/prototipo-interfaz` |
 | Rama de trabajo vigente | `feat/prototipo-interfaz` (publicación habitual); sincronizar `main`. Rama `audit/ic-validacion-clinica` conservada únicamente como historial. |
 | Integración | [PR #12](https://github.com/olsanju-hub/CaReMe/pull/12) fusionada en rama publicada (`6aa93a693a9b2d4b402d7da75affcd81679c7bb8`); [PR #4](https://github.com/olsanju-hub/CaReMe/pull/4) fusionada en main (`590dc188486da8c18734159c2546dccab03c9805`); [PR #13](https://github.com/olsanju-hub/CaReMe/pull/13) fusionada en rama publicada (`f94a132e055acccab8e6bf51531dc297ce8fb444`) |
@@ -42,6 +42,10 @@ El titular acepta un enlace separado para evaluar la interfaz en iPhone. Se ha c
 ### Cambio de interfaz v0.113 (05/12/2026)
 
 Aprobado por el titular: sustituir los saltos entre pantallas por perfil clínico editable dentro de Tratamiento, constantes y analítica, medicación, y propuesta. Una acción principal indica el siguiente paso; la confirmación de datos completos cierra el bloque y abre el siguiente. Los bloqueos enlazan directamente con su dato. No se infiere ausencia ni normalidad de datos no registrados. El motor y la farmacoteca se conservan sin modificaciones. PR #15 integrada; Node 135/135, Chromium/WebKit y Pages success. Verificados por HTTP el HTML, app.mjs idéntico al código comprobado y caché v0-113. Pendiente experiencia de uso del titular.
+
+### Corrección v0.114 (05/12/2026)
+
+El titular refiere que la portada de Clasificación puede quedar sin acceso directo a Tratamiento si pierde el contexto de origen. Se añade acceso visible en la portada y en la conclusión cuando la acción clínica principal no es Tratamiento; se conserva la navegación contextual previa. Navegar a Tratamiento no modifica las condiciones para generar propuestas ni la prioridad urgente. Datos de la sesión intactos. Pendiente CI/publicación.
 
 ## 2. Instrucciones permanentes de desarrollo
 

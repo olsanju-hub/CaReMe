@@ -10,7 +10,7 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.113/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.114/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
@@ -119,7 +119,12 @@ try{
    await page.locator('[data-action="classification-summary"]').click();await page.getByRole('heading',{name:'Conclusión clínica',exact:true}).waitFor();
    assert.match(await page.locator('.summary-card').innerText(),/IC clínica no establecida/);
    assert.equal(await page.locator('.classification-summary-page .sus-result-button[data-section="tratamiento"]').count(),0);
+   assert.equal(await page.locator('.classification-summary-page .class-treatment-return').isVisible(),true);
    await page.locator('.classification-summary-page .ic-back').click();await page.getByRole('heading',{name:'Clasificación',exact:true}).waitFor();
+   await page.locator('.class-treatment-return').click();await page.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+   assert.equal(await page.locator('.proposal-action').count(),0);
+   await page.locator('.unified-treatment .ic-back').click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
+   await page.locator('[data-action="ic-section"][data-section="clasificacion"]').click();await page.getByRole('heading',{name:'Clasificación',exact:true}).waitFor();
    await page.locator('[data-action="classification-section"][data-section="estadio"]').click();
    await page.getByRole('heading',{name:'Estadio evolutivo',exact:true}).waitFor();
    assert.equal(await page.locator('.stage-question:visible').count(),1);
@@ -565,6 +570,15 @@ try{
     await nyp.screenshot({path:'qa-results/'+name+'-treatment-classification-return.png',fullPage:true});
     await nyp.locator('.inner-nav [data-action="proposal-return"]').click();await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
     assert.match(await nyp.locator('.treatment-profile').innerText(),/37 %/);
+    // Classification accessed via IC menu: no contextual return flag, but direct return remains.
+    await nyp.locator('.unified-treatment .ic-back').click();await nyp.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
+    await nyp.locator('[data-action="ic-section"][data-section="clasificacion"]').click();await nyp.getByRole('heading',{name:'Clasificación',exact:true}).waitFor();
+    assert.equal(await nyp.locator('.inner-nav [data-action="proposal-return"]').count(),0);
+    assert.match(await nyp.locator('.class-treatment-return').innerText(),/Volver a Tratamiento/);
+    await nyp.locator('.class-treatment-return').click();await nyp.getByRole('heading',{name:'Tratamiento',exact:true}).waitFor();
+    assert.match(await nyp.locator('.treatment-profile').innerText(),/37 %/);
+    assert.equal(await nyp.locator('[data-therapy-input="egfr"]').inputValue(),'65');
+    assert.match(await nyp.locator('[data-med-row="extra-1"]').innerText(),/Bisoprolol/);
     await nyp.evaluate(()=>{location.hash='ic/clasificacion/situacion';});
     await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
     await nyp.locator('[data-situation-key="congestion"][data-situation-value="yes"]').click();
