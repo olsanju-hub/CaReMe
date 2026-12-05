@@ -1266,3 +1266,16 @@ body:has(.pearl-home) #app {
 .unified-treatment .unified-generate{width:100%;margin:8px 0 4px;min-height:48px;line-height:1.35;}
 .unified-treatment #unified-proposal:empty{display:none;}
 .unified-treatment #unified-proposal,.unified-treatment #unified-blockers,.unified-treatment #unified-urgent{scroll-margin-top:12px;}
+
+/* v0.113: single guided treatment route; progressive, inline profile editing. */
+.unified-treatment .treatment-flow-panel[open],.unified-treatment .unified-panel[open]{border-color:#98c5ce;}
+.unified-treatment .flow-profile-group{margin:8px 0;}
+.unified-treatment .flow-profile-group>summary{font-weight:650;overflow-wrap:anywhere;}
+.unified-treatment .flow-profile-group .stage-question{margin:10px 0;}
+.unified-treatment .treatment-nyha{min-width:0;margin:8px 0;border:0;padding:0;}
+.unified-treatment .treatment-next-action{padding:10px 0 2px;}
+.unified-treatment .treatment-next-action h2{font-size:1rem;color:#174776;margin:0 0 4px;}
+.unified-treatment .treatment-next-action .stage-hint{margin:3px 0;}
+.unified-treatment .treatment-profile{flex-wrap:wrap;align-items:center;}
+.unified-treatment .treatment-profile .text-link{white-space:normal;text-align:left;}
+.unified-treatment .unified-panel>summary{scroll-margin-top:12px;}

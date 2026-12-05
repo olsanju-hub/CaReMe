@@ -10,7 +10,7 @@ try{
  for(const [name,engine,viewport] of [['chromium',chromium,{width:1280,height:800}],['webkit-mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport,serviceWorkers:'allow'});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.112/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
+   await page.goto(url);await page.getByRole('heading',{name:'CaHReMe',exact:true}).waitFor();assert.match(await page.locator('footer').innerText(),/v0\.113/);await page.screenshot({path:'qa-results/'+name+'-home.png',fullPage:true});
    await page.getByRole('button',{name:'Insuficiencia cardíaca',exact:true}).click();await page.getByRole('heading',{name:'Insuficiencia cardiaca',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
    await page.screenshot({path:'qa-results/'+name+'-ic.png',fullPage:true});
@@ -19,13 +19,26 @@ try{
    assert.equal(await page.locator('.therapy-progress,.treatment-grid').count(),0);
    assert.equal(await page.locator('[data-therapy-input]').count(),5);
    assert.equal(await page.locator('[data-therapy-confirm]').isDisabled(),true);
-   assert.equal(await page.locator('[data-panel="treatment-vitals"]').evaluate(e=>e.open),true);
+   const profileInput=page.locator('[data-panel="treatment-profile-input"]');
+   assert.equal(await profileInput.evaluate(e=>e.open),true);
+   assert.equal(await page.locator('[data-panel="treatment-vitals"]').evaluate(e=>e.open),false);
    const generate=page.locator('[data-action="generate-proposal"]');
    assert.equal(await generate.isVisible(),true);assert.equal(await page.locator('.proposal-action').count(),0);
+   assert.match(await generate.innerText(),/Continuar a constantes/);
    assert.equal(await page.locator('#unified-proposal').innerText(),'');
+   // Inline profile uses the existing classification context without changing route.
+   await page.locator('[data-treatment-echo="ef"]').fill('37');
+   await profileInput.locator('[data-stage-key="manifestations"][data-stage-value="yes"]').click();
+   const nyGroup=profileInput.locator('[data-panel="flow-profile-nyha"]');
+   if(!await nyGroup.evaluate(e=>e.open))await nyGroup.locator(':scope > summary').click();
+   await profileInput.locator('[data-nyha="II"]').check();
+   assert.match(await page.locator('.treatment-profile').innerText(),/37 %/);
+   assert.equal(await page.evaluate(()=>location.hash),'#ic/tratamiento');
+   // Leave clinical stability unknown deliberately; it must not become a negative.
    await generate.click();
+   assert.equal(await profileInput.evaluate(e=>e.open),false);
    assert.equal(await page.locator('[data-panel="treatment-vitals"]').evaluate(e=>e.open),true);
-   await page.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).waitFor();
+   assert.match(await generate.innerText(),/Continuar a medicación/);
    assert.equal(await page.locator('.proposal-action').count(),0);
    for(const [k,v] of [['sbp','120'],['dbp','75'],['hr','68'],['egfr','48'],['potassium','4,5']]){await page.locator('[data-therapy-input="'+k+'"]').fill(v);}
    await page.locator('[data-therapy-confirm]').check();
@@ -35,6 +48,7 @@ try{
    await page.locator('[data-therapy-input="potassium"]').fill('4,6');
    assert.equal(await page.locator('[data-therapy-confirm]').isChecked(),false);
    await page.locator('[data-therapy-confirm]').check();
+   assert.equal(await page.locator('[data-panel="treatment-medication"]').evaluate(e=>e.open),true);
    assert.equal(await page.locator('.med-accordion').count(),0);
    assert.equal(await page.locator('.med-catalog-family').count(),7);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Tratamiento único sin desbordamiento');
@@ -69,7 +83,12 @@ try{
    await page.locator('[data-med-confirm]').check();assert.equal(await page.locator('.med-accordion').count(),2);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Medicación sin desbordamiento horizontal');
    await page.screenshot({path:'qa-results/'+name+'-therapy-step2-filled.png',fullPage:true});
+   await generate.click();
    await page.getByRole('heading',{name:'Revisión necesaria antes de proponer cambios'}).waitFor();assert.equal(await page.locator('.proposal-action').count(),0);
+   const inlineEdit=page.locator('[data-action="treatment-profile-open"][data-section="situacion"]');
+   await inlineEdit.click();
+   assert.equal(await profileInput.evaluate(e=>e.open),true);
+   assert.equal(await page.evaluate(()=>location.hash),'#ic/tratamiento');
    await page.locator('[data-panel="treatment-medication"] > summary').click();
    assert.match(await panel('extra-1').innerText(),/24\/26/);assert.match(await panel('extra-2').innerText(),/6,25/);assert.equal(await page.locator('[data-med-confirm]').isChecked(),true);
    await page.locator('[data-panel="treatment-vitals"] > summary').click();
@@ -555,7 +574,7 @@ try{
     await nyp.locator('[data-action="generate-proposal"]').click();
     await nyp.locator('[data-proposal-mode="congested"]').waitFor();
     assert.match(await nyp.locator('#unified-proposal').innerText(),/Valorar diurético de asa/);
-    assert.equal(await nyp.locator('[data-action="proposal-classification"][data-section="situacion"]').count(),0);
+    assert.equal(await nyp.locator('[data-action="treatment-profile-open"][data-section="situacion"]').count(),0);
     assert.equal(await nyp.locator('[data-proposal-kind="start"],[data-proposal-kind="titrate"],[data-proposal-kind="switch"]').count(),0);
     await nyp.evaluate(()=>{location.hash='ic/clasificacion/situacion';});
     await nyp.getByRole('heading',{name:'Situación clínica',exact:true}).waitFor();
