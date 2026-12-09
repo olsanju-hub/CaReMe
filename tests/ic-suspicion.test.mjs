@@ -770,6 +770,17 @@ test('Congestión valorada con otro dato pendiente no vuelve a solicitar ausenci
  c=confirmMedicationReview(c,true);c=setSituation(c,'stable','unknown');p=treatmentProposal(c);assert.equal(p.status,'review');assert.ok(p.missingData.classification.some(x=>x.section==='situacion'));
 });
 
+test('Congestión con torasemida: revisión contextual y prioridad de hiperpotasemia grave',()=>{
+ let c=proposalFixture(48);c=setSituation(c,'congestion','yes');
+ c=addNamedMedication(c,'Torasemida');c=setMedicationQuickDose(c,'extra-1','10');c=setMedicationField(c,'extra-1','frequency','24');c=confirmMedicationReview(c,true);
+ let p=treatmentProposal(c);
+ assert.equal(p.status,'congested',JSON.stringify(p.blockers));
+ assert.ok(p.actions.some(a=>a.title==='Revisar Torasemida'&&a.presentation?.medicationId==='extra-1'));
+ assert.ok(!p.actions.some(a=>a.title==='Valorar diurético de asa'));
+ c=setTreatmentValue(c,'potassium','6');p=treatmentProposal(c);
+ assert.equal(p.status,'urgent');assert.equal(p.actions.length,0);
+});
+
 const armSampleDate=offset=>{const d=new Date();d.setDate(d.getDate()-offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 test('ARM: referencia de eplerenona exige indicación, CrCl y control posterior a pauta',()=>{
  let c=proposalFixture(28);
